@@ -7,14 +7,11 @@ import { byCategory, inMonth, totals } from '../lib/selectors'
 import { Callout, PageHeader, Progress, SectionTitle, Tag, cx } from '../components/ui'
 import { CategoryDonut } from '../components/CategoryDonut'
 
-const COVER = 'linear-gradient(120deg, #f6d5c4 0%, #f3e3c3 30%, #d9e8d5 62%, #cfe0ee 100%)'
-const COVER_DARK = 'linear-gradient(120deg, #4a3228 0%, #564328 30%, #243d30 62%, #143a4e 100%)'
 
 export function Home() {
   const { state, catById } = useStore()
   const ui = useUI()
   const { month } = ui
-  const isDark = document.documentElement.classList.contains('dark')
 
   const txs = useMemo(() => inMonth(state.transactions, month), [state.transactions, month])
   const prevTxs = useMemo(() => inMonth(state.transactions, shiftMonth(month, -1)), [state.transactions, month])
@@ -31,7 +28,7 @@ export function Home() {
   return (
     <>
       <PageHeader
-        cover={isDark ? COVER_DARK : COVER}
+        cover="var(--cover)"
         icon="🏡"
         title={`${greeting()}${name ? `, ${name}` : ''}`}
         description={`Aqui está o resumo de ${monthLabel(month).toLowerCase()}.`}

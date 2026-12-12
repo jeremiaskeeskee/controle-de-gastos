@@ -1,6 +1,8 @@
 # 📓 Caderno — Controle de Gastos
 
-Um app de finanças pessoais organizado como um caderno do Notion: páginas com ícone, tabelas editáveis, quadros, calendário e propriedades coloridas.
+Um app de finanças pessoais com identidade própria, inspirado na organização de ferramentas de notas como o Notion: páginas com ícone, tabelas editáveis, quadros, calendário e propriedades coloridas.
+
+> Projeto independente, sem qualquer vínculo com a Notion Labs, Inc.
 
 ## Funcionalidades
 

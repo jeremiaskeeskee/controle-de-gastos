@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, X } from 'lucide-react'
+import { Check, Search, X } from 'lucide-react'
+import { EMOJI_GROUPS, extractEmojis, searchEmojis } from '../lib/emojis'
 import { COLOR_LABEL, TAG_COLORS, type TagColor } from '../lib/types'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -166,20 +167,78 @@ export function ColorList({ value, onChange }: { value: TagColor; onChange: (c: 
   )
 }
 
-/* ---------- Seletor de emoji ---------- */
-const EMOJIS =
-  '🏠 🛒 🍜 🍔 ☕ 🍷 🚗 🚌 ✈️ ⛽ 💊 🏥 🦷 🏋️ 🎬 🎮 🎧 🎁 📺 📱 💻 📚 🎓 👕 👟 💄 🐶 👶 🧾 💡 💧 🔥 📦 🏷️ 💼 💰 💸 📈 🏦 🪙 💳 🎯 🛟 🏔️ 🏖️ 🚀 🌱 ⭐ 🧘 🛠️ 🧹 🎨 🎸 ⚽ 🍕 🥗 🍺 🎂 💍'.split(' ')
-
+/* ---------- Seletor de emoji (com busca) ---------- */
 export function EmojiGrid({ onPick }: { onPick: (e: string) => void }) {
+  const [q, setQ] = useState('')
+  const typed = extractEmojis(q)
+  const results = searchEmojis(q)
+  const searching = q.trim().length > 0
+  const first = typed[0] ?? results[0]?.emoji
+
+  const cell = (e: string, key: string, title?: string) => (
+    <button key={key} title={title} onClick={() => onPick(e)} className="flex size-8 items-center justify-center rounded text-[20px] hover:bg-hover">
+      {e}
+    </button>
+  )
+
   return (
-    <div className="p-2">
-      <MenuLabel>Ícone</MenuLabel>
-      <div className="grid grid-cols-8 gap-0.5">
-        {EMOJIS.map((e) => (
-          <button key={e} onClick={() => onPick(e)} className="flex size-7 items-center justify-center rounded text-lg hover:bg-hover">
-            {e}
+    <div>
+      <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <Search size={14} className="shrink-0 text-ink-3" />
+        <input
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && first) {
+              e.preventDefault()
+              onPick(first)
+            }
+          }}
+          placeholder="Buscar ícone… (ex.: carro, pet, viagem)"
+          className="ghost-input text-sm"
+          aria-label="Buscar ícone"
+        />
+        {q && (
+          <button onClick={() => setQ('')} className="text-ink-3 hover:text-ink" aria-label="Limpar busca">
+            <X size={14} />
           </button>
-        ))}
+        )}
+      </div>
+
+      <div className="max-h-72 overflow-y-auto p-2">
+        {typed.length > 0 && (
+          <>
+            <MenuLabel>Usar o emoji digitado</MenuLabel>
+            <div className="grid grid-cols-8 gap-0.5">{typed.map((e, i) => cell(e, 't' + i))}</div>
+          </>
+        )}
+
+        {searching ? (
+          results.length > 0 ? (
+            <>
+              <MenuLabel>Resultados</MenuLabel>
+              <div className="grid grid-cols-8 gap-0.5">{results.map((r) => cell(r.emoji, r.group + r.emoji, r.keywords))}</div>
+            </>
+          ) : (
+            typed.length === 0 && (
+              <p className="px-2 py-4 text-center text-xs leading-relaxed text-ink-3">
+                Nada encontrado para “{q}”.
+                <br />
+                Dica: aperte <kbd className="rounded border border-line-2 px-1">Win</kbd> + <kbd className="rounded border border-line-2 px-1">.</kbd> para abrir os emojis do Windows e colar aqui.
+              </p>
+            )
+          )
+        ) : (
+          EMOJI_GROUPS.map((g) => (
+            <div key={g}>
+              <MenuLabel>{g}</MenuLabel>
+              <div className="grid grid-cols-8 gap-0.5">
+                {results.filter((r) => r.group === g).map((r) => cell(r.emoji, g + r.emoji, r.keywords))}
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   )
@@ -194,7 +253,7 @@ export function EmojiButton({ value, onChange, size = 'md' }: { value: string; o
       <button ref={setAnchor} onClick={() => setOpen((o) => !o)} className={cx('flex shrink-0 items-center justify-center rounded-md leading-none hover:bg-hover', s)} aria-label="Alterar ícone">
         {value}
       </button>
-      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={272}>
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={300}>
         <EmojiGrid
           onPick={(e) => {
             onChange(e)

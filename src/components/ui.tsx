@@ -1,0 +1,302 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, X } from 'lucide-react'
+import { COLOR_LABEL, TAG_COLORS, type TagColor } from '../lib/types'
+
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+
+/* ---------- Tag (como os "select" do Notion) ---------- */
+export function Tag({ color = 'default', children, onRemove, className }: { color?: TagColor; children: ReactNode; onRemove?: () => void; className?: string }) {
+  return (
+    <span
+      className={cx('inline-flex max-w-full items-center gap-1 truncate rounded-[3px] px-1.5 text-[13px] leading-[20px] whitespace-nowrap', className)}
+      style={{ background: `var(--tag-${color}-bg)`, color: `var(--tag-${color}-fg)` }}
+    >
+      <span className="truncate">{children}</span>
+      {onRemove && (
+        <button onClick={onRemove} className="-mr-0.5 opacity-50 hover:opacity-100" aria-label="Remover">
+          <X size={12} />
+        </button>
+      )}
+    </span>
+  )
+}
+
+export const dotColor = (c: TagColor) => (c === 'default' ? 'var(--ink-3)' : `var(--tag-${c}-dot)`)
+
+/* ---------- Popover ancorado (portal, posição fixa) ---------- */
+export function Popover({
+  anchor,
+  open,
+  onClose,
+  children,
+  width = 260,
+  align = 'start',
+}: {
+  anchor: HTMLElement | null
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+  width?: number
+  align?: 'start' | 'end'
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+
+  useLayoutEffect(() => {
+    if (!open || !anchor) return
+    const place = () => {
+      const r = anchor.getBoundingClientRect()
+      const h = ref.current?.offsetHeight ?? 300
+      let top = r.bottom + 4
+      if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4)
+      let left = align === 'end' ? r.right - width : r.left
+      left = Math.min(Math.max(8, left), window.innerWidth - width - 8)
+      setPos({ top, left })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open, anchor, width, align])
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (ref.current?.contains(t) || anchor?.contains(t)) return
+      onClose()
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose, anchor])
+
+  if (!open) return null
+  return createPortal(
+    <div
+      ref={ref}
+      className="anim-pop fixed z-[60] overflow-hidden rounded-md bg-pop text-ink shadow-pop"
+      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
+    >
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
+export function MenuItem({ icon, children, onClick, danger, active, right }: { icon?: ReactNode; children: ReactNode; onClick?: () => void; danger?: boolean; active?: boolean; right?: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cx(
+        'flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-hover',
+        danger && 'hover:text-neg',
+        active && 'bg-hover',
+      )}
+    >
+      {icon && <span className="flex w-5 shrink-0 justify-center text-ink-2">{icon}</span>}
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {right}
+    </button>
+  )
+}
+
+export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="px-2 pt-2 pb-1 text-xs font-medium text-ink-3">{children}</div>
+export const MenuSep = () => <div className="my-1 h-px bg-line" />
+
+/* ---------- Checkbox estilo Notion ---------- */
+export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return (
+    <button
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation()
+        onChange(!checked)
+      }}
+      className={cx(
+        'flex size-4 shrink-0 items-center justify-center rounded-[3px] transition-colors',
+        checked ? 'bg-accent text-white' : 'border-[1.5px] border-ink-3 hover:bg-hover',
+      )}
+    >
+      {checked && <Check size={12} strokeWidth={3} />}
+    </button>
+  )
+}
+
+/* ---------- Barra de progresso ---------- */
+export function Progress({ value, color = 'blue', height = 6 }: { value: number; color?: TagColor; height?: number }) {
+  const v = Math.max(0, Math.min(100, value))
+  const over = value > 100
+  return (
+    <div className="w-full overflow-hidden rounded-full bg-hover" style={{ height }}>
+      <div
+        className="h-full rounded-full transition-[width] duration-500"
+        style={{ width: `${v}%`, background: over ? 'var(--neg)' : dotColor(color) }}
+      />
+    </div>
+  )
+}
+
+/* ---------- Seletor de cor ---------- */
+export function ColorList({ value, onChange }: { value: TagColor; onChange: (c: TagColor) => void }) {
+  return (
+    <div className="p-1">
+      <MenuLabel>Cor</MenuLabel>
+      {TAG_COLORS.map((c) => (
+        <MenuItem
+          key={c}
+          onClick={() => onChange(c)}
+          icon={<span className="size-4 rounded-[3px] border border-line" style={{ background: `var(--tag-${c}-bg)` }} />}
+          right={value === c ? <Check size={14} /> : null}
+        >
+          {COLOR_LABEL[c]}
+        </MenuItem>
+      ))}
+    </div>
+  )
+}
+
+/* ---------- Seletor de emoji ---------- */
+const EMOJIS =
+  '🏠 🛒 🍜 🍔 ☕ 🍷 🚗 🚌 ✈️ ⛽ 💊 🏥 🦷 🏋️ 🎬 🎮 🎧 🎁 📺 📱 💻 📚 🎓 👕 👟 💄 🐶 👶 🧾 💡 💧 🔥 📦 🏷️ 💼 💰 💸 📈 🏦 🪙 💳 🎯 🛟 🏔️ 🏖️ 🚀 🌱 ⭐ 🧘 🛠️ 🧹 🎨 🎸 ⚽ 🍕 🥗 🍺 🎂 💍'.split(' ')
+
+export function EmojiGrid({ onPick }: { onPick: (e: string) => void }) {
+  return (
+    <div className="p-2">
+      <MenuLabel>Ícone</MenuLabel>
+      <div className="grid grid-cols-8 gap-0.5">
+        {EMOJIS.map((e) => (
+          <button key={e} onClick={() => onPick(e)} className="flex size-7 items-center justify-center rounded text-lg hover:bg-hover">
+            {e}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function EmojiButton({ value, onChange, size = 'md' }: { value: string; onChange: (e: string) => void; size?: 'md' | 'lg' | 'xl' }) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
+  const [open, setOpen] = useState(false)
+  const s = size === 'xl' ? 'size-[78px] text-[64px]' : size === 'lg' ? 'size-10 text-[28px]' : 'size-7 text-lg'
+  return (
+    <>
+      <button ref={setAnchor} onClick={() => setOpen((o) => !o)} className={cx('flex shrink-0 items-center justify-center rounded-md leading-none hover:bg-hover', s)} aria-label="Alterar ícone">
+        {value}
+      </button>
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={272}>
+        <EmojiGrid
+          onPick={(e) => {
+            onChange(e)
+            setOpen(false)
+          }}
+        />
+      </Popover>
+    </>
+  )
+}
+
+/* ---------- Modal ---------- */
+export function Modal({ open, onClose, children, width = 520 }: { open: boolean; onClose: () => void; children: ReactNode; width?: number }) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  if (!open) return null
+  return createPortal(
+    <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[12vh] dark:bg-black/50" onMouseDown={onClose}>
+      <div className="anim-pop w-full rounded-lg bg-pop shadow-pop" style={{ maxWidth: width }} onMouseDown={(e) => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/* ---------- Cabeçalho de página estilo Notion ---------- */
+export function PageHeader({ icon, title, description, cover, actions }: { icon: string; title: string; description?: ReactNode; cover?: string; actions?: ReactNode }) {
+  return (
+    <div className="anim-rise">
+      {cover ? <div className="h-[22vh] max-h-56 min-h-32 w-full" style={{ background: cover }} /> : <div className="h-14 md:h-20" />}
+      <div className="mx-auto w-full max-w-[1100px] px-5 sm:px-10 xl:px-24">
+        <div className={cx('text-[64px] leading-none md:text-[78px]', cover && '-mt-10 md:-mt-12')}>{icon}</div>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-[32px] leading-tight font-bold tracking-tight md:text-[40px]">{title}</h1>
+          {actions && <div className="flex items-center gap-1.5 pb-1.5">{actions}</div>}
+        </div>
+        {description && <div className="mt-1.5 text-[15px] text-ink-2">{description}</div>}
+      </div>
+    </div>
+  )
+}
+
+export function Callout({ icon, children, color = 'default' }: { icon: string; children: ReactNode; color?: TagColor }) {
+  return (
+    <div className="flex gap-3 rounded-md px-4 py-3.5 text-[15px]" style={{ background: color === 'default' ? 'var(--hover)' : `var(--tag-${color}-bg)` }}>
+      <span className="text-xl leading-6">{icon}</span>
+      <div className="min-w-0 flex-1 leading-6">{children}</div>
+    </div>
+  )
+}
+
+export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="mb-2 flex items-center justify-between border-b border-line pb-1.5">
+      <h2 className="text-[19px] font-semibold tracking-tight">{children}</h2>
+      {right}
+    </div>
+  )
+}
+
+export function Button({ children, onClick, variant = 'ghost', icon, className }: { children?: ReactNode; onClick?: () => void; variant?: 'ghost' | 'primary' | 'outline'; icon?: ReactNode; className?: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cx(
+        'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-sm whitespace-nowrap transition-colors',
+        variant === 'primary' && 'bg-accent px-2.5 font-medium text-white hover:brightness-110',
+        variant === 'ghost' && 'text-ink-2 hover:bg-hover hover:text-ink',
+        variant === 'outline' && 'border border-line-2 text-ink hover:bg-hover',
+        className,
+      )}
+    >
+      {icon}
+      {children}
+    </button>
+  )
+}
+
+/** Input que só confirma ao sair/Enter — evita re-render em cada tecla no estado global */
+export function InlineText({ value, onCommit, placeholder, className, autoFocus }: { value: string; onCommit: (v: string) => void; placeholder?: string; className?: string; autoFocus?: boolean }) {
+  const [v, setV] = useState(value)
+  useEffect(() => setV(value), [value])
+  return (
+    <input
+      autoFocus={autoFocus}
+      value={v}
+      placeholder={placeholder}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => v !== value && onCommit(v)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        if (e.key === 'Escape') {
+          setV(value)
+          ;(e.target as HTMLInputElement).blur()
+        }
+      }}
+      className={cx('ghost-input', className)}
+    />
+  )
+}

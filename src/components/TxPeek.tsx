@@ -1,0 +1,118 @@
+import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Calendar, ChevronsRight, CircleCheck, Copy, CreditCard, Hash, Layers, Tag as TagIcon, Trash2 } from 'lucide-react'
+import { useStore } from '../lib/store'
+import { useUI } from '../lib/ui-context'
+import { fullDayLabel } from '../lib/format'
+import { AmountInput, CategorySelect, MethodSelect, TypeSelect } from './properties'
+import { Checkbox, InlineText } from './ui'
+
+function Prop({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-[34px] items-center gap-1 text-sm">
+      <div className="flex w-[150px] shrink-0 items-center gap-2 px-1.5 text-ink-2">
+        <span className="text-ink-3">{icon}</span>
+        {label}
+      </div>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  )
+}
+
+/** Painel lateral "abrir como página lateral" do Notion */
+export function TxPeek({ id }: { id: string }) {
+  const { state, updateTx, deleteTx, duplicateTx, catById } = useStore()
+  const { openTx } = useUI()
+  const tx = state.transactions.find((t) => t.id === id)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openTx(null)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [openTx])
+
+  if (!tx) return null
+  const cat = tx.categoryId ? catById.get(tx.categoryId) : null
+  const up = (patch: Partial<typeof tx>) => updateTx(tx.id, patch)
+
+  return createPortal(
+    <>
+      <div className="anim-fade fixed inset-0 z-40 bg-black/10 dark:bg-black/30" onClick={() => openTx(null)} />
+      <aside className="anim-peek fixed top-0 right-0 bottom-0 z-40 flex w-full max-w-[560px] flex-col bg-page shadow-pop" role="dialog" aria-label="Detalhes da transação">
+        <div className="flex items-center justify-between px-3 py-2">
+          <button onClick={() => openTx(null)} className="rounded p-1 text-ink-2 hover:bg-hover" aria-label="Fechar" title="Fechar (Esc)">
+            <ChevronsRight size={18} />
+          </button>
+          <div className="flex gap-0.5">
+            <button
+              onClick={() => {
+                duplicateTx(tx.id)
+                openTx(null)
+              }}
+              className="flex items-center gap-1.5 rounded px-2 py-1 text-sm text-ink-2 hover:bg-hover"
+            >
+              <Copy size={14} /> Duplicar
+            </button>
+            <button
+              onClick={() => {
+                deleteTx(tx.id)
+                openTx(null)
+              }}
+              className="flex items-center gap-1.5 rounded px-2 py-1 text-sm text-ink-2 hover:bg-hover hover:text-neg"
+            >
+              <Trash2 size={14} /> Excluir
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-8 pb-10 md:px-14">
+          <div className="mt-6 text-[52px] leading-none">{cat?.emoji ?? (tx.type === 'income' ? '💰' : '🧾')}</div>
+          <InlineText
+            autoFocus={!tx.description}
+            value={tx.description}
+            onCommit={(v) => up({ description: v })}
+            placeholder="Sem título"
+            className="mt-3 text-[32px] font-bold tracking-tight"
+          />
+
+          <div className="mt-4 space-y-0.5">
+            <Prop icon={<Hash size={15} />} label="Valor">
+              <AmountInput value={tx.amount} type={tx.type} onCommit={(n) => up({ amount: n })} className="!justify-start text-left" />
+            </Prop>
+            <Prop icon={<Layers size={15} />} label="Tipo">
+              <TypeSelect value={tx.type} onChange={(t) => up({ type: t, categoryId: t === tx.type ? tx.categoryId : null })} />
+            </Prop>
+            <Prop icon={<TagIcon size={15} />} label="Categoria">
+              <CategorySelect value={tx.categoryId} type={tx.type} onChange={(id) => up({ categoryId: id })} />
+            </Prop>
+            <Prop icon={<Calendar size={15} />} label="Data">
+              <div className="flex items-center rounded px-2 hover:bg-hover">
+                <input type="date" value={tx.date} onChange={(e) => e.target.value && up({ date: e.target.value })} className="ghost-input min-h-[30px] text-sm" />
+              </div>
+            </Prop>
+            <Prop icon={<CreditCard size={15} />} label="Pagamento">
+              <MethodSelect value={tx.method} onChange={(m) => up({ method: m })} />
+            </Prop>
+            <Prop icon={<CircleCheck size={15} />} label={tx.type === 'income' ? 'Recebido' : 'Pago'}>
+              <div className="flex min-h-[30px] items-center px-2">
+                <Checkbox checked={tx.paid} onChange={(v) => up({ paid: v })} label="Pago" />
+              </div>
+            </Prop>
+          </div>
+
+          <div className="my-5 h-px bg-line" />
+          <p className="mb-1 text-xs text-ink-3">{fullDayLabel(tx.date)}</p>
+          <textarea
+            defaultValue={tx.notes}
+            key={tx.id}
+            onBlur={(e) => e.target.value !== tx.notes && up({ notes: e.target.value })}
+            placeholder="Adicione anotações… (ex.: parcelado em 3x, dividido com a Ana)"
+            rows={6}
+            className="ghost-input resize-none text-[15px] leading-relaxed"
+          />
+        </div>
+      </aside>
+    </>,
+    document.body,
+  )
+}

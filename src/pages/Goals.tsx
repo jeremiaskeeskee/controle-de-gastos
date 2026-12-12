@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { MoreHorizontal, Palette, Plus, Trash2, PiggyBank } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { MoreHorizontal, Palette, Plus, Trash2, PiggyBank, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { Goal } from '../lib/types'
-import { dayLabel, money, parseMoney, pct, today } from '../lib/format'
+import { dayLabel, money, parseMoney, pct, relativeDay, today } from '../lib/format'
 import { AmountInput } from '../components/properties'
-import { Callout, ColorList, EmojiButton, InlineText, MenuItem, MenuSep, PageHeader, Popover, Progress, Tag } from '../components/ui'
+import { Callout, ColorList, cx, EmojiButton, InlineText, MenuItem, MenuSep, PageHeader, Popover, Progress, Tag } from '../components/ui'
 
 export function Goals() {
   const { state, addGoal } = useStore()
@@ -33,7 +33,11 @@ export function Goals() {
 }
 
 function GoalCard({ g, delay }: { g: Goal; delay: number }) {
-  const { updateGoal, deleteGoal } = useStore()
+  const { state, updateGoal, deleteGoal, moveGoal, deleteTx } = useStore()
+  const history = useMemo(
+    () => state.transactions.filter((t) => t.goalId === g.id).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
+    [state.transactions, g.id],
+  )
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const [menu, setMenu] = useState<'none' | 'main' | 'color'>('none')
   const [depAnchor, setDepAnchor] = useState<HTMLButtonElement | null>(null)
@@ -46,7 +50,8 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
 
   const deposit = (sign: 1 | -1) => {
     const v = parseMoney(dep)
-    if (v > 0) updateGoal(g.id, { saved: Math.max(0, Math.round((g.saved + v * sign) * 100) / 100) })
+    // Cada guardar/retirar vira uma movimentação registrada em Transações
+    if (v > 0) moveGoal(g.id, v, sign === 1 ? 'save' : 'withdraw')
     setDep('')
     setDepOpen(false)
   }
@@ -79,6 +84,44 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
       <div className="mt-1.5 flex justify-between text-xs text-ink-3">
         <span>{p}%</span>
         {!done && monthsLeft && daysLeft! > 0 && <span>≈ {money((g.target - g.saved) / monthsLeft)}/mês</span>}
+      </div>
+
+      {/* Histórico de movimentações da meta */}
+      <div className="mt-4 mb-3">
+        <div className="mb-1 flex items-center justify-between text-xs text-ink-3">
+          <span>Histórico</span>
+          {history.length > 0 && <span>{history.length} {history.length === 1 ? 'registro' : 'registros'}</span>}
+        </div>
+        {history.length === 0 ? (
+          <p className="py-1 text-xs text-ink-3">Nenhum valor guardado ainda. Use “Guardar” para registrar.</p>
+        ) : (
+          <ul className="max-h-36 overflow-y-auto">
+            {history.slice(0, 20).map((t) => {
+              const save = t.type === 'expense'
+              return (
+                <li key={t.id} className="group/h flex items-center gap-2 rounded px-1 py-1 text-xs hover:bg-hover">
+                  <span className={cx('flex size-5 items-center justify-center rounded-full', save ? 'text-pos' : 'text-neg')} style={{ background: save ? 'var(--tag-green-bg)' : 'var(--tag-red-bg)' }}>
+                    {save ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}
+                  </span>
+                  <span className="flex-1 text-ink-2">
+                    {save ? 'Guardado' : 'Retirado'} · {relativeDay(t.date)}
+                  </span>
+                  <span className={cx('tnum font-medium', save ? 'text-pos' : 'text-neg')}>
+                    {save ? '+' : '−'} {money(t.amount)}
+                  </span>
+                  <button
+                    onClick={() => confirm('Desfazer este registro? O valor volta para o saldo da meta.') && deleteTx(t.id)}
+                    className="rounded p-0.5 text-ink-3 opacity-0 group-hover/h:opacity-100 hover:text-neg"
+                    aria-label="Desfazer registro"
+                    title="Desfazer"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 text-sm">

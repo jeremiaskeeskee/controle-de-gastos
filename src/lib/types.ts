@@ -61,6 +61,8 @@ export interface Transaction {
   paid: boolean
   notes: string
   createdAt: number
+  /** Movimentação ligada a uma meta (guardar = despesa, retirar = receita) */
+  goalId?: string | null
 }
 
 export interface Goal {

@@ -16,21 +16,43 @@ type Action =
   | { type: 'goal/add'; goal: Goal }
   | { type: 'goal/update'; id: string; patch: Partial<Goal> }
   | { type: 'goal/delete'; id: string }
+  | { type: 'goal/move'; goalId: string; amount: number; kind: 'save' | 'withdraw'; txId: string; date: string }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'replace'; state: AppState }
+
+export const GOAL_SAVE_CAT: Category = { id: 'c-metas', name: 'Metas', emoji: '🌱', color: 'green', type: 'expense', budget: 0 }
+export const GOAL_WITHDRAW_CAT: Category = { id: 'c-metas-resgate', name: 'Resgate de metas', emoji: '🌱', color: 'green', type: 'income', budget: 0 }
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+/** Efeito de uma movimentação no saldo da meta: guardar soma, retirar subtrai */
+const goalEffect = (t: Pick<Transaction, 'type' | 'amount'>) => (t.type === 'expense' ? t.amount : -t.amount)
+
+function adjustGoal(goals: Goal[], goalId: string | null | undefined, delta: number): Goal[] {
+  if (!goalId || !delta) return goals
+  return goals.map((g) => (g.id === goalId ? { ...g, saved: Math.max(0, round2(g.saved + delta)) } : g))
+}
 
 function reducer(s: AppState, a: Action): AppState {
   switch (a.type) {
     case 'tx/add':
       return { ...s, transactions: [a.tx, ...s.transactions] }
-    case 'tx/update':
-      return { ...s, transactions: s.transactions.map((t) => (t.id === a.id ? { ...t, ...a.patch } : t)) }
-    case 'tx/delete':
-      return { ...s, transactions: s.transactions.filter((t) => t.id !== a.id) }
+    case 'tx/update': {
+      const old = s.transactions.find((t) => t.id === a.id)
+      if (!old) return s
+      const next = { ...old, ...a.patch }
+      // Editar valor/tipo de uma movimentação de meta mantém o saldo da meta coerente
+      const goals = old.goalId ? adjustGoal(s.goals, old.goalId, goalEffect(next) - goalEffect(old)) : s.goals
+      return { ...s, goals, transactions: s.transactions.map((t) => (t.id === a.id ? next : t)) }
+    }
+    case 'tx/delete': {
+      const old = s.transactions.find((t) => t.id === a.id)
+      const goals = old?.goalId ? adjustGoal(s.goals, old.goalId, -goalEffect(old)) : s.goals
+      return { ...s, goals, transactions: s.transactions.filter((t) => t.id !== a.id) }
+    }
     case 'tx/duplicate': {
       const src = s.transactions.find((t) => t.id === a.id)
       if (!src) return s
-      return { ...s, transactions: [{ ...src, id: a.newId, createdAt: Date.now(), description: src.description + ' (cópia)' }, ...s.transactions] }
+      return { ...s, transactions: [{ ...src, id: a.newId, createdAt: Date.now(), description: src.description + ' (cópia)', goalId: null }, ...s.transactions] }
     }
     case 'cat/add':
       return { ...s, categories: [...s.categories, a.cat] }
@@ -47,7 +69,31 @@ function reducer(s: AppState, a: Action): AppState {
     case 'goal/update':
       return { ...s, goals: s.goals.map((g) => (g.id === a.id ? { ...g, ...a.patch } : g)) }
     case 'goal/delete':
-      return { ...s, goals: s.goals.filter((g) => g.id !== a.id) }
+      // As movimentações continuam no histórico, só perdem o vínculo
+      return { ...s, goals: s.goals.filter((g) => g.id !== a.id), transactions: s.transactions.map((t) => (t.goalId === a.id ? { ...t, goalId: null } : t)) }
+    case 'goal/move': {
+      const goal = s.goals.find((g) => g.id === a.goalId)
+      if (!goal || a.amount <= 0) return s
+      const save = a.kind === 'save'
+      const amount = save ? a.amount : Math.min(a.amount, goal.saved)
+      if (amount <= 0) return s
+      const cat = save ? GOAL_SAVE_CAT : GOAL_WITHDRAW_CAT
+      const categories = s.categories.some((c) => c.id === cat.id) ? s.categories : [...s.categories, cat]
+      const tx: Transaction = {
+        id: a.txId,
+        description: `${save ? 'Guardado' : 'Retirado'}: ${goal.name}`,
+        amount,
+        type: save ? 'expense' : 'income',
+        categoryId: cat.id,
+        date: a.date,
+        method: 'Transferência',
+        paid: true,
+        notes: '',
+        createdAt: Date.now(),
+        goalId: goal.id,
+      }
+      return { ...s, categories, transactions: [tx, ...s.transactions], goals: adjustGoal(s.goals, goal.id, goalEffect(tx)) }
+    }
     case 'settings':
       return { ...s, settings: { ...s.settings, ...a.patch } }
     case 'replace':
@@ -86,6 +132,7 @@ interface Store {
   addGoal: (goal: Partial<Goal>) => string
   updateGoal: (id: string, patch: Partial<Goal>) => void
   deleteGoal: (id: string) => void
+  moveGoal: (goalId: string, amount: number, kind: 'save' | 'withdraw') => void
   setSettings: (patch: Partial<Settings>) => void
   replace: (state: AppState) => void
 }
@@ -154,6 +201,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       updateGoal: (id, patch) => dispatch({ type: 'goal/update', id, patch }),
       deleteGoal: (id) => dispatch({ type: 'goal/delete', id }),
+      moveGoal: (goalId, amount, kind) => dispatch({ type: 'goal/move', goalId, amount, kind, txId: uid(), date: today() }),
       setSettings: (patch) => dispatch({ type: 'settings', patch }),
       replace: (s) => dispatch({ type: 'replace', state: s }),
     }

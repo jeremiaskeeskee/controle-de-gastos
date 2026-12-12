@@ -105,16 +105,18 @@ body {
 /* Scrollbars discretas */
 * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 
-/* Inputs "invisíveis", como no Notion */
-.ghost-input {
-  background: transparent;
-  outline: none;
-  border: none;
-  width: 100%;
-  color: inherit;
-  font: inherit;
+/* Inputs "invisíveis", como no Notion (em layer para não sobrescrever text-* do Tailwind) */
+@layer components {
+  .ghost-input {
+    background: transparent;
+    outline: none;
+    border: none;
+    width: 100%;
+    color: inherit;
+    font: inherit;
+  }
+  .ghost-input::placeholder { color: var(--ink-3); }
 }
-.ghost-input::placeholder { color: var(--ink-3); }
 
 input[type='date'].ghost-input::-webkit-calendar-picker-indicator { opacity: 0.4; cursor: pointer; }
 .dark input[type='date'].ghost-input::-webkit-calendar-picker-indicator { filter: invert(1); }

@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from 'react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus, Wallet, Clock } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
-import { currentMonth, daysInMonth, greeting, money, moneyCompact, monthLabel, monthShort, pct, relativeDay, shiftMonth, today } from '../lib/format'
+import { greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../lib/format'
 import { byCategory, inMonth, totals } from '../lib/selectors'
-import { Callout, PageHeader, Progress, SectionTitle, Tag, cx, dotColor } from '../components/ui'
+import { Callout, PageHeader, Progress, SectionTitle, Tag, cx } from '../components/ui'
+import { CategoryDonut } from '../components/CategoryDonut'
 
 const COVER = 'linear-gradient(120deg, #f6d5c4 0%, #f3e3c3 30%, #d9e8d5 62%, #cfe0ee 100%)'
 const COVER_DARK = 'linear-gradient(120deg, #4a3228 0%, #564328 30%, #243d30 62%, #143a4e 100%)'
@@ -23,32 +23,6 @@ export function Home() {
   const cats = byCategory(txs, state.categories)
   const totalBudget = state.categories.filter((c) => c.type === 'expense').reduce((s, c) => s + c.budget, 0)
   const name = state.settings.name.trim()
-
-  // Gasto acumulado por dia: mês atual × mês anterior
-  const cumulative = useMemo(() => {
-    const dim = Math.max(daysInMonth(month), daysInMonth(shiftMonth(month, -1)))
-    const lastDay = month === currentMonth() ? Number(today().slice(8, 10)) : month < currentMonth() ? dim : 0
-    const acc = (list: typeof txs) => {
-      const arr = new Array(dim + 1).fill(0)
-      for (const x of list) if (x.type === 'expense') arr[Number(x.date.slice(8, 10))] += x.amount
-      for (let i = 1; i <= dim; i++) arr[i] += arr[i - 1]
-      return arr
-    }
-    const a = acc(txs)
-    const b = acc(prevTxs)
-    return Array.from({ length: dim }, (_, i) => ({ day: i + 1, atual: i + 1 <= lastDay ? a[i + 1] : null, anterior: b[i + 1] }))
-  }, [txs, prevTxs, month])
-
-  // Últimos 6 meses
-  const history = useMemo(
-    () =>
-      Array.from({ length: 6 }, (_, i) => {
-        const m = shiftMonth(month, i - 5)
-        const tt = totals(inMonth(state.transactions, m))
-        return { m, label: monthShort(m), Receitas: tt.income, Despesas: tt.expense }
-      }),
-    [state.transactions, month],
-  )
 
   const recent = [...txs].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 7)
   const overBudget = state.categories.filter((c) => c.type === 'expense' && c.budget > 0).map((c) => ({ c, spent: cats.find((x) => x.id === c.id)?.value ?? 0 })).filter((x) => x.spent > x.c.budget)
@@ -99,73 +73,25 @@ export function Home() {
           )
         )}
 
-        {/* Ritmo de gastos */}
+        {/* Receita × despesa por categoria */}
         <section className="anim-rise" style={{ animationDelay: '120ms' }}>
           <SectionTitle
             right={
-              <div className="flex items-center gap-3 text-xs text-ink-2">
-                <Legend swatch={<span className="h-0.5 w-4 rounded bg-accent" />} label={monthShort(month)} />
-                <Legend swatch={<span className="w-4 border-t-2 border-dashed border-ink-3" />} label={monthShort(shiftMonth(month, -1))} />
-              </div>
+              <button onClick={() => ui.go('budgets')} className="flex items-center text-xs text-ink-2 hover:text-ink">
+                Orçamentos <ChevronRight size={14} />
+              </button>
             }
           >
-            Ritmo de gastos
+            Para onde foi o dinheiro
           </SectionTitle>
-          <p className="mb-3 text-sm text-ink-2">Gasto acumulado ao longo do mês, comparado com o mês anterior.</p>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={cumulative} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="fillAtual" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} stroke="var(--line)" />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: 'var(--ink-3)', fontSize: 11 }} interval={4} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fill: 'var(--ink-3)', fontSize: 11 }} tickFormatter={(v) => moneyCompact(v).replace(',00', '')} width={72} />
-                <Tooltip content={<ChartTip suffix={(d) => `Dia ${d}`} />} cursor={{ stroke: 'var(--line-2)' }} />
-                <Line type="monotone" dataKey="anterior" name={monthShort(shiftMonth(month, -1))} stroke="var(--ink-3)" strokeWidth={2} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
-                <Area type="monotone" dataKey="atual" name={monthShort(month)} stroke="var(--accent)" strokeWidth={2} fill="url(#fillAtual)" dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--page)' }} connectNulls={false} />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="mt-3 grid gap-4 @2xl:grid-cols-2">
+            <CategoryDonut type="income" txs={txs} categories={state.categories} onPick={(id) => ui.go('transactions', { category: id })} />
+            <CategoryDonut type="expense" txs={txs} categories={state.categories} onPick={(id) => ui.go('transactions', { category: id })} />
           </div>
         </section>
 
-        <div className="grid gap-10 @3xl:grid-cols-2">
-          {/* Por categoria */}
-          <section className="anim-rise" style={{ animationDelay: '180ms' }}>
-            <SectionTitle
-              right={
-                <button onClick={() => ui.go('budgets')} className="flex items-center text-xs text-ink-2 hover:text-ink">
-                  Orçamentos <ChevronRight size={14} />
-                </button>
-              }
-            >
-              Para onde foi o dinheiro
-            </SectionTitle>
-            {cats.length === 0 && <p className="py-6 text-sm text-ink-3">Sem despesas neste mês.</p>}
-            <div className="space-y-1">
-              {cats.slice(0, 8).map(({ id, value, cat }) => (
-                <button key={id} onClick={() => cat && ui.go('transactions', { category: cat.id })} className="group w-full rounded-md px-2 py-1.5 text-left hover:bg-hover">
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="w-5 text-center">{cat?.emoji ?? '❔'}</span>
-                    <span className="flex-1 truncate">{cat?.name ?? 'Sem categoria'}</span>
-                    <span className="text-xs text-ink-3">{pct(value, t.expense)}%</span>
-                    <span className="tnum w-24 text-right font-medium">{money(value)}</span>
-                  </div>
-                  <div className="mt-1.5 pl-7">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-hover">
-                      <div className="h-full rounded-full" style={{ width: `${(value / (cats[0]?.value || 1)) * 100}%`, background: cat ? dotColor(cat.color) : 'var(--ink-3)' }} />
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Recentes */}
-          <section className="anim-rise" style={{ animationDelay: '220ms' }}>
+        {/* Recentes */}
+        <section className="anim-rise" style={{ animationDelay: '180ms' }}>
             <SectionTitle
               right={
                 <button onClick={() => ui.go('transactions')} className="flex items-center text-xs text-ink-2 hover:text-ink">
@@ -201,33 +127,6 @@ export function Home() {
                 <Plus size={15} /> Adicionar transação
               </button>
             </div>
-          </section>
-        </div>
-
-        {/* Histórico */}
-        <section className="anim-rise" style={{ animationDelay: '260ms' }}>
-          <SectionTitle
-            right={
-              <div className="flex items-center gap-3 text-xs text-ink-2">
-                <Legend swatch={<span className="size-2.5 rounded-sm bg-pos" />} label="Receitas" />
-                <Legend swatch={<span className="size-2.5 rounded-sm bg-neg" />} label="Despesas" />
-              </div>
-            }
-          >
-            Últimos 6 meses
-          </SectionTitle>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={history} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
-                <CartesianGrid vertical={false} stroke="var(--line)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: 'var(--ink-3)', fontSize: 11 }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fill: 'var(--ink-3)', fontSize: 11 }} tickFormatter={(v) => moneyCompact(v).replace(',00', '')} width={72} />
-                <Tooltip content={<ChartTip />} cursor={{ fill: 'var(--hover)' }} />
-                <Bar dataKey="Receitas" fill="var(--pos)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="Despesas" fill="var(--neg)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
         </section>
 
         {state.goals.length > 0 && (
@@ -272,32 +171,6 @@ function Stat({ icon, label, value, hint, tone, hintTone }: { icon: ReactNode; l
       </div>
       <div className={cx('tnum mt-1.5 truncate text-[22px] font-semibold tracking-tight', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg')}>{value}</div>
       {hint && <div className={cx('mt-0.5 truncate text-xs', hintTone === 'pos' ? 'text-pos' : hintTone === 'neg' ? 'text-neg' : 'text-ink-3')}>{hint}</div>}
-    </div>
-  )
-}
-
-const Legend = ({ swatch, label }: { swatch: ReactNode; label: string }) => (
-  <span className="flex items-center gap-1.5">
-    {swatch}
-    {label}
-  </span>
-)
-
-type TipProps = { active?: boolean; payload?: { name: string; value: number | null; color: string; stroke?: string }[]; label?: string | number; suffix?: (l: string | number) => string }
-function ChartTip({ active, payload, label, suffix }: TipProps) {
-  if (!active || !payload?.length) return null
-  return (
-    <div className="rounded-md bg-pop px-3 py-2 text-xs shadow-pop">
-      <div className="mb-1 font-medium text-ink">{suffix ? suffix(label ?? '') : label}</div>
-      {payload
-        .filter((x) => x.value !== null && x.value !== undefined)
-        .map((x) => (
-          <div key={x.name} className="flex items-center gap-2 text-ink-2">
-            <span className="size-2 rounded-full" style={{ background: x.stroke && x.stroke !== 'none' ? x.stroke : x.color }} />
-            <span className="capitalize">{x.name}</span>
-            <span className="tnum ml-auto pl-3 font-medium text-ink">{money(x.value ?? 0)}</span>
-          </div>
-        ))}
     </div>
   )
 }

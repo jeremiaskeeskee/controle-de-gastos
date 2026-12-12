@@ -1,0 +1,6 @@
+{
+  // "Go Live" abre direto a versão compilada do app (pasta dist/)
+  "liveServer.settings.root": "/dist",
+  // Espera o build terminar de gravar os arquivos antes de recarregar
+  "liveServer.settings.wait": 800
+}

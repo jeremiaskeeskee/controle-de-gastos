@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { METHODS, METHOD_COLOR, type Method, type TxType } from '../lib/types'
-import { parseMoney, today } from '../lib/format'
-import { Modal, Tag, cx } from './ui'
+import { dayLabel, money, monthLabel, monthOf, parseMoney, pct, today } from '../lib/format'
+import { Modal, Tag, cx, dotColor } from './ui'
 
 export function QuickAdd({ open, onClose, preset }: { open: boolean; onClose: () => void; preset?: { type?: TxType; categoryId?: string } }) {
   return (
@@ -84,6 +84,18 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
           ))}
         </div>
 
+        {cat && (
+          <CategoryInfo
+            catId={cat}
+            date={date}
+            value={value}
+            onFill={(v, d) => {
+              setAmount(String(v).replace('.', ','))
+              if (d && !desc.trim()) setDesc(d)
+            }}
+          />
+        )}
+
         <div className="mt-4 grid grid-cols-2 gap-3">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-ink-3">Data</span>
@@ -119,5 +131,87 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
         </div>
       </div>
     </form>
+  )
+}
+
+/** Resumo da categoria escolhida: quanto já foi lançado no mês, o limite e quanto falta */
+function CategoryInfo({ catId, date, value, onFill }: { catId: string; date: string; value: number; onFill: (v: number, desc?: string) => void }) {
+  const { state, catById } = useStore()
+  const c = catById.get(catId)
+  if (!c) return null
+  const month = monthOf(date)
+  const inCat = state.transactions.filter((t) => t.categoryId === catId)
+  const monthTxs = inCat.filter((t) => monthOf(t.date) === month)
+  const spent = monthTxs.reduce((s, t) => s + t.amount, 0)
+  const last = [...inCat].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)[0]
+  const isIncome = c.type === 'income'
+  const budget = isIncome ? 0 : c.budget
+  const after = spent + value
+  const remaining = budget - spent // usado no atalho "Usar o que falta"
+  const remainingAfter = budget - after
+  const color = dotColor(c.color)
+
+  return (
+    <div className="anim-fade mt-3 rounded-lg border border-line bg-hover/50 p-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">
+          {c.emoji} {c.name} <span className="font-normal text-ink-3">· {monthLabel(month).toLowerCase()}</span>
+        </span>
+        <span className="text-xs text-ink-3">
+          {monthTxs.length} {monthTxs.length === 1 ? 'lançamento' : 'lançamentos'}
+        </span>
+      </div>
+
+      {budget > 0 ? (
+        <>
+          <div className="mt-2 flex items-baseline justify-between gap-2">
+            <span>
+              <span className={cx('tnum font-semibold transition-colors', after > budget && 'text-neg')}>{money(after)}</span> <span className="text-ink-3">de {money(budget)}</span>
+            </span>
+            <span className={cx('tnum text-xs font-medium', remainingAfter >= 0 ? 'text-pos' : 'text-neg')}>
+              {remainingAfter > 0 ? `Falta ${money(remainingAfter)}` : remainingAfter === 0 ? 'Fecha certinho ✅' : `${money(-remainingAfter)} acima ⚠️`}
+            </span>
+          </div>
+          {/* Barra: parte sólida = já lançado; parte clara = esta transação */}
+          <div className="mt-1.5 flex h-2 w-full overflow-hidden rounded-full bg-hover">
+            <div className="h-full transition-[width] duration-300" style={{ width: `${Math.min(100, pct(spent, budget))}%`, background: color }} />
+            {value > 0 && (
+              <div
+                className="h-full transition-[width] duration-300"
+                style={{ width: `${Math.max(0, Math.min(100, (after / budget) * 100) - Math.min(100, (spent / budget) * 100))}%`, background: after > budget ? 'var(--neg)' : color, opacity: 0.45 }}
+              />
+            )}
+          </div>
+          {value > 0 && (
+            <p className="mt-1.5 text-xs text-ink-2">
+              Já lançado <span className="tnum">{money(spent)}</span> + esta <span className="tnum font-medium text-ink">{money(value)}</span>
+              {remainingAfter < 0 && <span className="text-neg"> · passa do limite</span>}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="mt-1.5 text-ink-2">
+          {isIncome ? 'Recebido' : 'Gasto'} este mês: <span className="tnum font-semibold text-ink">{money(after)}</span>
+          {value > 0 && <span className="text-ink-3"> (já lançado {money(spent)} + esta {money(value)})</span>}
+          {!isIncome && <span className="text-ink-3"> · sem orçamento definido</span>}
+        </p>
+      )}
+
+      {value === 0 && (last || remaining > 0) && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {last && (
+            <button type="button" onClick={() => onFill(last.amount, last.description)} className="rounded-md border border-line-2 bg-pop px-2 py-1 text-xs hover:bg-hover">
+              ↺ Repetir último: <span className="font-medium">{last.description}</span> · <span className="tnum">{money(last.amount)}</span>{' '}
+              <span className="text-ink-3">({dayLabel(last.date)})</span>
+            </button>
+          )}
+          {budget > 0 && remaining > 0 && (
+            <button type="button" onClick={() => onFill(remaining)} className="rounded-md border border-line-2 bg-pop px-2 py-1 text-xs hover:bg-hover">
+              Usar o que falta · <span className="tnum font-medium">{money(remaining)}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

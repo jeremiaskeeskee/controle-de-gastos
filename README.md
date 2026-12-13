@@ -2,7 +2,7 @@
 
 Um app de finanças pessoais organizado como um caderno: páginas com ícone, tabelas editáveis, quadros, calendário e etiquetas coloridas. Bonito, simples e privado: cada pessoa entra com **Google** ou e-mail e o caderno fica salvo na própria conta, sincronizado entre aparelhos.
 
-<!-- Quando publicar, coloque o link aqui: **[▶ Abrir o app](https://seu-endereco)** · [Ver com dados de exemplo](https://seu-endereco/?demo) -->
+**[▶ Abrir o app](https://jeremiaskeeskee.github.io/controle-de-gastos/)** (abre em modo demonstração, com dados de exemplo)
 
 ![Visão geral do Caderno](docs/screenshots/visao-geral.png)
 

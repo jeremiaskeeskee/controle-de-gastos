@@ -43,11 +43,11 @@ O código já está pronto. Falta ligar ele ao **seu** projeto Supabase. São 4 
 
 No Supabase, **Authentication → URL Configuration**:
 
-- **Site URL**: o endereço do site publicado (ex.: `https://caderno-seunome.vercel.app`). Enquanto não publicar, use `http://localhost:5173`.
+- **Site URL**: o endereço do site publicado (`https://jeremiaskeeskee.github.io/controle-de-gastos/`). Enquanto não publicar, use `http://localhost:5173`.
 - **Redirect URLs**: adicione todos os endereços onde você abre o app:
   - `http://localhost:5173/**`
   - `http://127.0.0.1:5500/**` (Live Server)
-  - `https://SEU-SITE.vercel.app/**` (depois de publicar)
+  - `https://jeremiaskeeskee.github.io/controle-de-gastos/**` (site publicado)
 
 ### Opcional
 - **Authentication → Emails**: traduza os textos dos e-mails de confirmação e de "esqueci a senha" para português.
@@ -64,3 +64,12 @@ No Supabase, **Authentication → URL Configuration**:
 - Ao **sair da conta**, a cópia local é apagada (bom para computador compartilhado).
 - Quem usava a versão antiga (sem login) tem os dados **levados para a conta** automaticamente no primeiro login.
 - Botão **"Só quero ver uma demonstração"**: abre os dados de exemplo sem conta, sem salvar nada. O link `…/?demo` abre direto nesse modo, o que é útil para o portfólio.
+
+## Ligar o login no site publicado (GitHub Pages)
+
+No repositório do GitHub: **Settings → Secrets and variables → Actions → aba Variables → New repository variable**. Crie as duas abaixo com os mesmos valores do `.env.local`:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+Depois vá em **Actions → Publicar no GitHub Pages → Run workflow**. O site passa a pedir login em vez de abrir a demonstração.

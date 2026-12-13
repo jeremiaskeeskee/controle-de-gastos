@@ -1,30 +1,49 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Menu } from 'lucide-react'
 import { StoreProvider, useStore } from './lib/store'
-import { UICtx, type UI } from './lib/ui-context'
-import type { PageId, TxType } from './lib/types'
+import { AuthProvider, useAuth } from './lib/auth'
+import { supabase } from './lib/cloud'
+import { sampleState } from './lib/seed'
+import { CloudApp } from './components/CloudApp'
+import { Login, NewPassword, NotConfigured, Splash } from './components/Login'
+import { UICtx, type QuickPreset, type UI } from './lib/ui-context'
+import type { PageId } from './lib/types'
 import { currentMonth } from './lib/format'
+import { useMediaQuery } from './lib/hooks'
 import { Sidebar } from './components/Sidebar'
 import { TxPeek } from './components/TxPeek'
 import { QuickAdd } from './components/QuickAdd'
 import { MonthSwitcher } from './components/MonthSwitcher'
-import { cx } from './components/ui'
-import { Home } from './pages/Home'
+import { FeedbackProvider } from './components/feedback'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { Welcome, DemoBanner } from './components/Welcome'
+import { cx } from './lib/cx'
 import { Transactions } from './pages/Transactions'
 import { Categories } from './pages/Categories'
 import { Budgets } from './pages/Budgets'
 import { Goals } from './pages/Goals'
 import { SettingsPage } from './pages/Settings'
+import { RecurringPage } from './pages/Recurring'
+import { Accounts } from './pages/Accounts'
 
-const PAGE_IDS: PageId[] = ['home', 'transactions', 'categories', 'budgets', 'goals', 'settings']
+// Páginas com gráficos carregam a biblioteca de gráficos só quando abertas
+const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })))
+const Report = lazy(() => import('./pages/Report').then((m) => ({ default: m.Report })))
+
 const TITLES: Record<PageId, [string, string]> = {
   home: ['🏡', 'Visão geral'],
   transactions: ['🧾', 'Transações'],
-  categories: ['🏷️', 'Categorias'],
+  recurring: ['🔁', 'Contas fixas'],
+  accounts: ['🏦', 'Contas'],
   budgets: ['🎯', 'Orçamentos'],
+  categories: ['🏷️', 'Categorias'],
   goals: ['🌱', 'Metas'],
+  report: ['📊', 'Relatório anual'],
   settings: ['⚙️', 'Configurações'],
 }
+const PAGE_IDS = Object.keys(TITLES) as PageId[]
+/** Páginas que dependem do mês selecionado no topo */
+const MONTHLY: PageId[] = ['home', 'transactions', 'budgets']
 
 const readHash = (): { page: PageId; category: string | null } => {
   const [p, q] = location.hash.replace('#/', '').split('?')
@@ -34,23 +53,24 @@ const readHash = (): { page: PageId; category: string | null } => {
 }
 
 function Shell() {
-  const { state, setSettings, catById } = useStore()
+  const { state, setSettings, catById, onboarding } = useStore()
+  const { guest } = useAuth()
+  const demoMode = guest || !supabase
   const [{ page, category }, setRoute] = useState(readHash)
   const [month, setMonth] = useState(currentMonth())
   const [peek, setPeek] = useState<string | null>(null)
-  const [quick, setQuick] = useState<{ open: boolean; preset?: { type?: TxType; categoryId?: string } }>({ open: false })
-  const sidebarOpen = state.settings.sidebarOpen
+  const [quick, setQuick] = useState<{ open: boolean; preset?: QuickPreset }>({ open: false })
+
+  // No computador a barra lateral lembra se estava aberta; no celular ela é uma gaveta que abre por cima
+  const isMobile = useMediaQuery('(max-width: 899px)')
+  const [mobileNav, setMobileNav] = useState(false)
+  const sidebarOpen = isMobile ? mobileNav : state.settings.sidebarOpen
+  const setSidebar = useCallback((open: boolean) => (isMobile ? setMobileNav(open) : setSettings({ sidebarOpen: open })), [isMobile, setSettings])
 
   useEffect(() => {
     const onHash = () => setRoute(readHash())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-
-  // Em telas pequenas, a sidebar começa fechada
-  useEffect(() => {
-    if (window.innerWidth < 900 && state.settings.sidebarOpen) setSettings({ sidebarOpen: false })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const go = useCallback((p: PageId, opts?: { category?: string | null }) => {
@@ -80,10 +100,10 @@ function Shell() {
       const typing = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable
       if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
         e.preventDefault()
-        setSettings({ sidebarOpen: !state.settings.sidebarOpen })
+        setSidebar(!sidebarOpen)
         return
       }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || onboarding) return
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault()
         setQuick({ open: true })
@@ -91,7 +111,7 @@ function Shell() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [setSettings, state.settings.sidebarOpen])
+  }, [setSidebar, sidebarOpen, onboarding])
 
   const [icon, title] = TITLES[page]
   const catCrumb = page === 'transactions' && category ? catById.get(category) : null
@@ -100,53 +120,62 @@ function Shell() {
     document.title = `${catCrumb ? catCrumb.name : title} · Caderno`
   }, [title, catCrumb])
 
+  if (onboarding) return <Welcome />
+
   return (
     <UICtx.Provider value={ui}>
       <div className="flex h-full overflow-hidden">
-        {/* Sidebar */}
+        {/* Barra lateral */}
         <div
           className={cx(
             'z-30 h-full shrink-0 overflow-hidden border-r border-line transition-[width,transform] duration-200 max-[899px]:fixed max-[899px]:shadow-pop',
             sidebarOpen ? 'w-[248px]' : 'w-0 border-r-0 max-[899px]:-translate-x-full',
           )}
         >
-          <Sidebar onClose={() => setSettings({ sidebarOpen: false })} />
+          <Sidebar onClose={() => setSidebar(false)} onNavigate={() => isMobile && setMobileNav(false)} />
         </div>
-        {sidebarOpen && <div className="fixed inset-0 z-20 bg-black/20 min-[900px]:hidden" onClick={() => setSettings({ sidebarOpen: false })} />}
+        {isMobile && sidebarOpen && <div className="anim-fade fixed inset-0 z-20 bg-black/25" onClick={() => setMobileNav(false)} />}
 
         {/* Conteúdo */}
         <div className="flex min-w-0 flex-1 flex-col">
+          {(demoMode || state.settings.demo) && <DemoBanner />}
           <header className="flex h-11 shrink-0 items-center gap-1 px-3">
             {!sidebarOpen && (
-              <button onClick={() => setSettings({ sidebarOpen: true })} className="rounded p-1 text-ink-2 hover:bg-hover" aria-label="Abrir barra lateral" title="Abrir barra lateral (Ctrl+\)">
+              <button onClick={() => setSidebar(true)} className="rounded p-1 text-ink-2 hover:bg-hover" aria-label="Abrir barra lateral" title="Abrir barra lateral (Ctrl+\)">
                 <Menu size={18} />
               </button>
             )}
-            <nav className="flex min-w-0 items-center gap-1 text-sm text-ink-2">
-              <button onClick={() => go(page)} className="flex items-center gap-1.5 truncate rounded px-1.5 py-0.5 hover:bg-hover">
+            <nav className="flex min-w-0 items-center gap-1 text-sm text-ink-2" aria-label="Você está em">
+              <button onClick={() => go(page)} className="flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-hover">
                 <span>{icon}</span>
                 <span className="truncate text-ink">{title}</span>
               </button>
               {catCrumb && (
                 <>
                   <span className="text-ink-3">/</span>
-                  <span className="flex items-center gap-1.5 truncate rounded px-1.5 py-0.5 text-ink">
-                    {catCrumb.emoji} {catCrumb.name}
+                  <span className="flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-ink">
+                    <span>{catCrumb.emoji}</span>
+                    <span className="truncate">{catCrumb.name}</span>
                   </span>
                 </>
               )}
             </nav>
-            <div className="ml-auto">{page !== 'categories' && page !== 'goals' && page !== 'settings' && <MonthSwitcher />}</div>
+            <div className="ml-auto shrink-0">{MONTHLY.includes(page) && <MonthSwitcher />}</div>
           </header>
 
           <main className="flex-1 overflow-y-auto">
             <div key={page + (category ?? '')} className="pb-32">
-              {page === 'home' && <Home />}
-              {page === 'transactions' && <Transactions />}
-              {page === 'categories' && <Categories />}
-              {page === 'budgets' && <Budgets />}
-              {page === 'goals' && <Goals />}
-              {page === 'settings' && <SettingsPage />}
+              <Suspense fallback={<PageLoading />}>
+                {page === 'home' && <Home />}
+                {page === 'transactions' && <Transactions />}
+                {page === 'recurring' && <RecurringPage />}
+                {page === 'accounts' && <Accounts />}
+                {page === 'categories' && <Categories />}
+                {page === 'budgets' && <Budgets />}
+                {page === 'goals' && <Goals />}
+                {page === 'report' && <Report />}
+                {page === 'settings' && <SettingsPage />}
+              </Suspense>
             </div>
           </main>
         </div>
@@ -158,10 +187,42 @@ function Shell() {
   )
 }
 
+const PageLoading = () => (
+  <div className="mx-auto mt-24 flex w-full max-w-[1100px] items-center gap-2 px-10 text-sm text-ink-3" role="status">
+    <span className="size-3 animate-pulse rounded-full bg-accent/60" /> Carregando…
+  </div>
+)
+
+/** Decide o que mostrar: login, demonstração ou o caderno da conta */
+function Gate() {
+  const { loading, user, guest, recovering } = useAuth()
+  // Demonstração: dados de exemplo só em memória, nada é salvo.
+  // Site publicado sem login configurado também abre direto aqui (em desenvolvimento aparece o aviso de configuração).
+  if ((guest && !user) || (!supabase && import.meta.env.PROD))
+    return (
+      <StoreProvider key="demo" initial={sampleState()}>
+        <Shell />
+      </StoreProvider>
+    )
+  if (!supabase) return <NotConfigured />
+  if (loading) return <Splash label="Carregando…" />
+  if (recovering) return <NewPassword />
+  if (!user) return <Login />
+  return (
+    <CloudApp key={user.id} user={user}>
+      <Shell />
+    </CloudApp>
+  )
+}
+
 export default function App() {
   return (
-    <StoreProvider>
-      <Shell />
-    </StoreProvider>
+    <ErrorBoundary>
+      <FeedbackProvider>
+        <AuthProvider>
+          <Gate />
+        </AuthProvider>
+      </FeedbackProvider>
+    </ErrorBoundary>
   )
 }

@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { Check, Search, X } from 'lucide-react'
 import { EMOJI_GROUPS, extractEmojis, searchEmojis } from '../lib/emojis'
 import { COLOR_LABEL, TAG_COLORS, type TagColor } from '../lib/types'
+import { cx, dotColor } from '../lib/cx'
 
-export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 /* ---------- Tag (como os "select" do Notion) ---------- */
 export function Tag({ color = 'default', children, onRemove, className }: { color?: TagColor; children: ReactNode; onRemove?: () => void; className?: string }) {
@@ -23,7 +23,6 @@ export function Tag({ color = 'default', children, onRemove, className }: { colo
   )
 }
 
-export const dotColor = (c: TagColor) => (c === 'default' ? 'var(--ink-3)' : `var(--tag-${c}-dot)`)
 
 /* ---------- Popover ancorado (portal, posição fixa) ---------- */
 export function Popover({
@@ -340,7 +339,12 @@ export function Button({ children, onClick, variant = 'ghost', icon, className }
 /** Input que só confirma ao sair/Enter — evita re-render em cada tecla no estado global */
 export function InlineText({ value, onCommit, placeholder, className, autoFocus }: { value: string; onCommit: (v: string) => void; placeholder?: string; className?: string; autoFocus?: boolean }) {
   const [v, setV] = useState(value)
-  useEffect(() => setV(value), [value])
+  // Se o valor mudar por fora (ex.: desfazer), o campo acompanha — ajuste feito no render, sem efeito extra
+  const [prev, setPrev] = useState(value)
+  if (prev !== value) {
+    setPrev(value)
+    setV(value)
+  }
   return (
     <input
       autoFocus={autoFocus}
@@ -359,3 +363,4 @@ export function InlineText({ value, onCommit, placeholder, className, autoFocus 
     />
   )
 }
+

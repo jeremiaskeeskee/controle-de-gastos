@@ -1,10 +1,11 @@
+import { useReducedMotion } from '../lib/hooks'
 import { useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import type { Category, Transaction, TxType } from '../lib/types'
 import { byCategory } from '../lib/selectors'
 import { money, pct } from '../lib/format'
-import { cx, dotColor } from './ui'
+import { cx, dotColor } from '../lib/cx'
 
 const MAX_SLICES = 5
 const whole = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -20,6 +21,7 @@ interface Slice {
 
 /** Rosca de "Receita/Despesa por categoria": total no centro, legenda com valor e % */
 export function CategoryDonut({ type, txs, categories, onPick }: { type: TxType; txs: Transaction[]; categories: Category[]; onPick: (catId: string) => void }) {
+  const reduced = useReducedMotion()
   const [active, setActive] = useState<number | null>(null)
 
   const groups = byCategory(txs, categories, type)
@@ -79,7 +81,7 @@ export function CategoryDonut({ type, txs, categories, onPick }: { type: TxType;
                   onMouseEnter={(_, i) => setActive(i)}
                   onMouseLeave={() => setActive(null)}
                   onClick={(_, i) => slices[i]?.catId && onPick(slices[i].catId!)}
-                  isAnimationActive
+                  isAnimationActive={!reduced}
                   animationDuration={600}
                 >
                   {slices.map((s, i) => (

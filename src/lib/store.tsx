@@ -1,130 +1,25 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react'
-import type { AppState, Category, Goal, Settings, Transaction } from './types'
-import { sampleState } from './seed'
-import { today, uid } from './format'
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import type { Account, AppState, Category, Goal, Recurring, Settings, Transaction } from './types'
+import { emptyState, sampleState } from './seed'
+import { currentMonth, today, uid } from './format'
+import { reducer } from './reducer'
+import { materializeRecurring } from './recurring'
 
-const KEY = 'caderno:v1'
-
-type Action =
-  | { type: 'tx/add'; tx: Transaction }
-  | { type: 'tx/update'; id: string; patch: Partial<Transaction> }
-  | { type: 'tx/delete'; id: string }
-  | { type: 'tx/duplicate'; id: string; newId: string }
-  | { type: 'cat/add'; cat: Category }
-  | { type: 'cat/update'; id: string; patch: Partial<Category> }
-  | { type: 'cat/delete'; id: string }
-  | { type: 'goal/add'; goal: Goal }
-  | { type: 'goal/update'; id: string; patch: Partial<Goal> }
-  | { type: 'goal/delete'; id: string }
-  | { type: 'goal/move'; goalId: string; amount: number; kind: 'save' | 'withdraw'; txId: string; date: string }
-  | { type: 'settings'; patch: Partial<Settings> }
-  | { type: 'replace'; state: AppState }
-
-export const GOAL_SAVE_CAT: Category = { id: 'c-metas', name: 'Metas', emoji: '🌱', color: 'green', type: 'expense', budget: 0 }
-export const GOAL_WITHDRAW_CAT: Category = { id: 'c-metas-resgate', name: 'Resgate de metas', emoji: '🌱', color: 'green', type: 'income', budget: 0 }
-
-const round2 = (n: number) => Math.round(n * 100) / 100
-/** Efeito de uma movimentação no saldo da meta: guardar soma, retirar subtrai */
-const goalEffect = (t: Pick<Transaction, 'type' | 'amount'>) => (t.type === 'expense' ? t.amount : -t.amount)
-
-function adjustGoal(goals: Goal[], goalId: string | null | undefined, delta: number): Goal[] {
-  if (!goalId || !delta) return goals
-  return goals.map((g) => (g.id === goalId ? { ...g, saved: Math.max(0, round2(g.saved + delta)) } : g))
-}
-
-function reducer(s: AppState, a: Action): AppState {
-  switch (a.type) {
-    case 'tx/add':
-      return { ...s, transactions: [a.tx, ...s.transactions] }
-    case 'tx/update': {
-      const old = s.transactions.find((t) => t.id === a.id)
-      if (!old) return s
-      const next = { ...old, ...a.patch }
-      // Editar valor/tipo de uma movimentação de meta mantém o saldo da meta coerente
-      const goals = old.goalId ? adjustGoal(s.goals, old.goalId, goalEffect(next) - goalEffect(old)) : s.goals
-      return { ...s, goals, transactions: s.transactions.map((t) => (t.id === a.id ? next : t)) }
-    }
-    case 'tx/delete': {
-      const old = s.transactions.find((t) => t.id === a.id)
-      const goals = old?.goalId ? adjustGoal(s.goals, old.goalId, -goalEffect(old)) : s.goals
-      return { ...s, goals, transactions: s.transactions.filter((t) => t.id !== a.id) }
-    }
-    case 'tx/duplicate': {
-      const src = s.transactions.find((t) => t.id === a.id)
-      if (!src) return s
-      return { ...s, transactions: [{ ...src, id: a.newId, createdAt: Date.now(), description: src.description + ' (cópia)', goalId: null }, ...s.transactions] }
-    }
-    case 'cat/add':
-      return { ...s, categories: [...s.categories, a.cat] }
-    case 'cat/update':
-      return { ...s, categories: s.categories.map((c) => (c.id === a.id ? { ...c, ...a.patch } : c)) }
-    case 'cat/delete':
-      return {
-        ...s,
-        categories: s.categories.filter((c) => c.id !== a.id),
-        transactions: s.transactions.map((t) => (t.categoryId === a.id ? { ...t, categoryId: null } : t)),
-      }
-    case 'goal/add':
-      return { ...s, goals: [...s.goals, a.goal] }
-    case 'goal/update':
-      return { ...s, goals: s.goals.map((g) => (g.id === a.id ? { ...g, ...a.patch } : g)) }
-    case 'goal/delete':
-      // As movimentações continuam no histórico, só perdem o vínculo
-      return { ...s, goals: s.goals.filter((g) => g.id !== a.id), transactions: s.transactions.map((t) => (t.goalId === a.id ? { ...t, goalId: null } : t)) }
-    case 'goal/move': {
-      const goal = s.goals.find((g) => g.id === a.goalId)
-      if (!goal || a.amount <= 0) return s
-      const save = a.kind === 'save'
-      const amount = save ? a.amount : Math.min(a.amount, goal.saved)
-      if (amount <= 0) return s
-      const cat = save ? GOAL_SAVE_CAT : GOAL_WITHDRAW_CAT
-      const categories = s.categories.some((c) => c.id === cat.id) ? s.categories : [...s.categories, cat]
-      const tx: Transaction = {
-        id: a.txId,
-        description: `${save ? 'Guardado' : 'Retirado'}: ${goal.name}`,
-        amount,
-        type: save ? 'expense' : 'income',
-        categoryId: cat.id,
-        date: a.date,
-        method: 'Transferência',
-        paid: true,
-        notes: '',
-        createdAt: Date.now(),
-        goalId: goal.id,
-      }
-      return { ...s, categories, transactions: [tx, ...s.transactions], goals: adjustGoal(s.goals, goal.id, goalEffect(tx)) }
-    }
-    case 'settings':
-      return { ...s, settings: { ...s.settings, ...a.patch } }
-    case 'replace':
-      return a.state
-  }
-}
-
-function load(): AppState {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppState
-      if (parsed.version === 1 && Array.isArray(parsed.transactions)) return parsed
-    }
-  } catch {
-    /* estado corrompido: recomeça com o exemplo */
-  }
-  return sampleState()
-}
-
-export function isValidState(x: unknown): x is AppState {
-  const s = x as AppState
-  return !!s && s.version === 1 && Array.isArray(s.transactions) && Array.isArray(s.categories) && Array.isArray(s.goals) && !!s.settings
-}
+/** Tema guardado à parte, para a tela de login e o carregamento já abrirem com as cores certas */
+export const THEME_KEY = 'caderno:tema'
 
 interface Store {
   state: AppState
   catById: Map<string, Category>
+  accById: Map<string, Account>
+  /** true na primeira visita, até a pessoa escolher como começar */
+  onboarding: boolean
+  finishOnboarding: (mode: 'empty' | 'demo', name: string) => void
   addTx: (tx: Partial<Transaction>) => string
+  addTxs: (txs: Transaction[]) => void
   updateTx: (id: string, patch: Partial<Transaction>) => void
-  deleteTx: (id: string) => void
+  deleteTx: (id: string) => Transaction | undefined
+  restoreTx: (tx: Transaction) => void
   duplicateTx: (id: string) => void
   addCat: (cat: Partial<Category>) => string
   updateCat: (id: string, patch: Partial<Category>) => void
@@ -133,59 +28,78 @@ interface Store {
   updateGoal: (id: string, patch: Partial<Goal>) => void
   deleteGoal: (id: string) => void
   moveGoal: (goalId: string, amount: number, kind: 'save' | 'withdraw') => void
+  addRecurring: (rule: Omit<Recurring, 'id' | 'skipped' | 'active'>) => string
+  updateRecurring: (id: string, patch: Partial<Recurring>) => void
+  deleteRecurring: (id: string, removeFuture: boolean) => void
+  addAccount: (a: Partial<Account>) => string
+  updateAccount: (id: string, patch: Partial<Account>) => void
+  deleteAccount: (id: string) => void
   setSettings: (patch: Partial<Settings>) => void
   replace: (state: AppState) => void
 }
 
 const Ctx = createContext<Store | null>(null)
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, load)
+/**
+ * Guarda o caderno em memória. Quem decide de onde vêm os dados e para onde vão é quem usa o provider:
+ * `initial` (nuvem, cópia local ou exemplo) e `onChange` (salvar na nuvem; ausente no modo demonstração).
+ */
+export function StoreProvider({ initial, onboarding: startOnboarding = false, onChange, children }: { initial: AppState; onboarding?: boolean; onChange?: (s: AppState) => void; children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, initial, (s) => materializeRecurring(s, currentMonth(), today(), uid))
+  const [onboarding, setOnboarding] = useState(startOnboarding)
 
+  // Avisa a cada mudança (depois que a pessoa escolheu como começar). O estado inicial não conta como mudança.
+  const lastSent = useRef(state)
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(state))
-  }, [state])
+    if (onboarding || state === lastSent.current) return
+    lastSent.current = state
+    onChange?.(state)
+  }, [state, onboarding, onChange])
 
   // Tema
   const theme = state.settings.theme
   useEffect(() => {
     const mq = matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => {
-      const dark = theme === 'dark' || (theme === 'system' && mq.matches)
-      document.documentElement.classList.toggle('dark', dark)
-    }
+    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && mq.matches))
     apply()
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      /* sem armazenamento: só não lembra o tema na próxima abertura */
+    }
     mq.addEventListener('change', apply)
     return () => mq.removeEventListener('change', apply)
   }, [theme])
 
   const store = useMemo<Store>(() => {
     const catById = new Map(state.categories.map((c) => [c.id, c]))
+    const accById = new Map(state.accounts.map((a) => [a.id, a]))
     return {
       state,
       catById,
+      accById,
+      onboarding,
+      finishOnboarding: (mode, name) => {
+        const base = mode === 'demo' ? sampleState() : emptyState()
+        dispatch({ type: 'replace', state: { ...base, settings: { ...base.settings, theme: state.settings.theme, name: name.trim() } } })
+        setOnboarding(false)
+      },
       addTx: (tx) => {
         const id = uid()
         dispatch({
           type: 'tx/add',
-          tx: {
-            id,
-            description: '',
-            amount: 0,
-            type: 'expense',
-            categoryId: null,
-            date: today(),
-            method: 'Pix',
-            paid: true,
-            notes: '',
-            createdAt: Date.now(),
-            ...tx,
-          },
+          tx: { id, description: '', amount: 0, type: 'expense', categoryId: null, date: today(), method: 'Pix', paid: true, notes: '', createdAt: Date.now(), accountId: state.accounts[0]?.id ?? null, ...tx },
         })
         return id
       },
+      addTxs: (txs) => dispatch({ type: 'tx/addMany', txs }),
       updateTx: (id, patch) => dispatch({ type: 'tx/update', id, patch }),
-      deleteTx: (id) => dispatch({ type: 'tx/delete', id }),
+      deleteTx: (id) => {
+        const tx = state.transactions.find((t) => t.id === id)
+        dispatch({ type: 'tx/delete', id })
+        return tx
+      },
+      restoreTx: (tx) => dispatch({ type: 'tx/restore', tx }),
       duplicateTx: (id) => dispatch({ type: 'tx/duplicate', id, newId: uid() }),
       addCat: (cat) => {
         const id = uid()
@@ -202,14 +116,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateGoal: (id, patch) => dispatch({ type: 'goal/update', id, patch }),
       deleteGoal: (id) => dispatch({ type: 'goal/delete', id }),
       moveGoal: (goalId, amount, kind) => dispatch({ type: 'goal/move', goalId, amount, kind, txId: uid(), date: today() }),
+      addRecurring: (rule) => {
+        const id = uid()
+        dispatch({ type: 'rec/add', rule: { ...rule, id, skipped: [], active: true }, untilMonth: currentMonth(), today: today(), makeId: uid })
+        return id
+      },
+      updateRecurring: (id, patch) => {
+        dispatch({ type: 'rec/update', id, patch, fromMonth: currentMonth() })
+        // Reativar ou mudar o início pode exigir gerar meses que faltam
+        dispatch({ type: 'rec/materialize', untilMonth: currentMonth(), today: today(), makeId: uid })
+      },
+      deleteRecurring: (id, removeFuture) => dispatch({ type: 'rec/delete', id, removeFrom: removeFuture ? currentMonth() : null }),
+      addAccount: (a) => {
+        const id = uid()
+        dispatch({ type: 'acc/add', account: { id, name: 'Nova conta', emoji: '💳', color: 'blue', initial: 0, ...a } })
+        return id
+      },
+      updateAccount: (id, patch) => dispatch({ type: 'acc/update', id, patch }),
+      deleteAccount: (id) => dispatch({ type: 'acc/delete', id }),
       setSettings: (patch) => dispatch({ type: 'settings', patch }),
       replace: (s) => dispatch({ type: 'replace', state: s }),
     }
-  }, [state])
+  }, [state, onboarding])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }
 
+// oxlint-disable-next-line react/only-export-components
 export function useStore() {
   const s = useContext(Ctx)
   if (!s) throw new Error('useStore fora do StoreProvider')

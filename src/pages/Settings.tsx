@@ -1,6 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Download, FileSpreadsheet, RotateCcw, Trash2, Upload } from 'lucide-react'
-import { isValidState, useStore } from '../lib/store'
+import { useStore } from '../lib/store'
+import { useAuth } from '../lib/auth'
+import { sanitizeState } from '../lib/sanitize'
+import { useFeedback } from '../components/feedback'
 import { emptyState, sampleState } from '../lib/seed'
 import { InlineText, PageHeader, SectionTitle, Callout } from '../components/ui'
 
@@ -26,39 +29,63 @@ function Row({ title, desc, children }: { title: string; desc: string; children:
 }
 
 export function SettingsPage() {
-  const { state, setSettings, replace, catById } = useStore()
+  const { state, setSettings, replace, catById, accById } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [msg, setMsg] = useState<string | null>(null)
-
-  const flash = (m: string) => {
-    setMsg(m)
-    setTimeout(() => setMsg(null), 3000)
-  }
+  const { confirm, toast } = useFeedback()
+  const { user } = useAuth()
 
   const exportJSON = () => download(`caderno-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json')
 
   const exportCSV = () => {
     const esc = (s: string) => `"${s.replace(/"/g, '""')}"`
     const lines = [
-      ['Data', 'Descrição', 'Tipo', 'Categoria', 'Valor', 'Pagamento', 'Pago', 'Notas'].join(';'),
+      ['Data', 'Descrição', 'Tipo', 'Categoria', 'Valor', 'Pagamento', 'Conta', 'Pago', 'Notas'].join(';'),
       ...[...state.transactions]
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((t) =>
-          [t.date, esc(t.description), t.type === 'income' ? 'Receita' : 'Despesa', esc(t.categoryId ? catById.get(t.categoryId)?.name ?? '' : ''), t.amount.toFixed(2).replace('.', ','), t.method, t.paid ? 'Sim' : 'Não', esc(t.notes)].join(';'),
+          [t.date, esc(t.description), t.type === 'income' ? 'Receita' : 'Despesa', esc(t.categoryId ? catById.get(t.categoryId)?.name ?? '' : ''), t.amount.toFixed(2).replace('.', ','), t.method, esc(t.accountId ? accById.get(t.accountId)?.name ?? '' : ''), t.paid ? 'Sim' : 'Não', esc(t.notes)].join(';'),
         ),
     ]
     download(`caderno-transacoes.csv`, '﻿' + lines.join('\n'), 'text/csv;charset=utf-8')
   }
 
   const importJSON = async (f: File) => {
+    let data: ReturnType<typeof sanitizeState> = null
     try {
-      const data = JSON.parse(await f.text())
-      if (!isValidState(data)) throw new Error()
-      replace(data)
-      flash('Backup importado com sucesso ✅')
+      data = sanitizeState(JSON.parse(await f.text()))
     } catch {
-      flash('Arquivo inválido. Use um backup exportado pelo Caderno.')
+      /* JSON inválido */
     }
+    if (fileRef.current) fileRef.current.value = ''
+    if (!data) return toast('Arquivo inválido. Use um backup exportado pelo Caderno.')
+    const ok = await confirm({
+      title: 'Substituir seus dados por este backup?',
+      message: `O backup tem ${data.transactions.length} transações, ${data.categories.length} categorias e ${data.goals.length} metas. Os dados atuais serão trocados por ele.`,
+      confirmLabel: 'Importar',
+    })
+    if (!ok) return
+    replace({ ...data, settings: { ...data.settings, demo: false } })
+    toast('Backup importado com sucesso.', { tone: 'success' })
+  }
+
+  const restoreSample = async () => {
+    const ok = await confirm({ title: 'Trocar seus dados pelos dados de exemplo?', message: 'Tudo o que você lançou será substituído. Exporte um backup antes, se quiser guardar.', confirmLabel: 'Usar exemplo', danger: true })
+    if (!ok) return
+    const sample = sampleState()
+    replace({ ...sample, settings: { ...state.settings, demo: true } })
+    toast('Dados de exemplo carregados.')
+  }
+
+  const wipe = async () => {
+    const ok = await confirm({
+      title: 'Apagar tudo e começar do zero?',
+      message: 'Transações, contas fixas e metas serão apagadas e não dá para desfazer. As categorias padrão continuam.',
+      confirmLabel: 'Apagar tudo',
+      danger: true,
+    })
+    if (!ok) return
+    replace(emptyState(state.settings))
+    toast('Pronto! Seu caderno está em branco.', { tone: 'success' })
   }
 
   const btn = 'flex h-8 items-center gap-1.5 rounded-md border border-line-2 px-3 text-sm hover:bg-hover'
@@ -78,7 +105,15 @@ export function SettingsPage() {
 
         <section>
           <SectionTitle>Seus dados</SectionTitle>
-          <Callout icon="🔒">Tudo fica salvo apenas neste navegador (localStorage). Nada é enviado para servidores. Faça backups de vez em quando!</Callout>
+          <Callout icon="🔒">
+            {user ? (
+              <>
+                Seu caderno fica salvo na sua conta{user.email ? <> (<strong className="font-medium">{user.email}</strong>)</> : null} e só você tem acesso. Mesmo assim, baixar um backup de vez em quando é uma boa ideia.
+              </>
+            ) : (
+              'Modo demonstração: nada do que você fizer aqui é salvo. Crie uma conta para guardar seus dados.'
+            )}
+          </Callout>
           <Row title="Exportar backup" desc="Baixe todos os dados em um arquivo JSON.">
             <button onClick={exportJSON} className={btn}>
               <Download size={15} /> JSON
@@ -95,18 +130,17 @@ export function SettingsPage() {
               <Upload size={15} /> Importar
             </button>
           </Row>
-          {msg && <p className="anim-fade mt-3 text-sm text-ink-2">{msg}</p>}
         </section>
 
         <section>
           <SectionTitle>Zona de perigo</SectionTitle>
           <Row title="Restaurar dados de exemplo" desc="Útil para explorar o app. Substitui seus dados atuais.">
-            <button onClick={() => confirm('Substituir seus dados pelos dados de exemplo?') && replace({ ...sampleState(), settings: state.settings })} className={btn}>
+            <button onClick={restoreSample} className={btn}>
               <RotateCcw size={15} /> Exemplo
             </button>
           </Row>
-          <Row title="Começar do zero" desc="Apaga transações e metas, mantendo as categorias padrão.">
-            <button onClick={() => confirm('Apagar todas as transações e metas? Essa ação não pode ser desfeita.') && replace(emptyState(state.settings))} className={`${btn} text-neg`}>
+          <Row title="Começar do zero" desc="Apaga transações, contas fixas e metas, mantendo as categorias padrão.">
+            <button onClick={wipe} className={`${btn} text-neg`}>
               <Trash2 size={15} /> Apagar tudo
             </button>
           </Row>

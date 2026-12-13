@@ -4,7 +4,8 @@ import { useUI } from '../lib/ui-context'
 import { currentMonth, daysInMonth, money, monthLabel, pct, today } from '../lib/format'
 import { byCategory, inMonth } from '../lib/selectors'
 import { AmountInput } from '../components/properties'
-import { Callout, PageHeader, Progress, SectionTitle, Tag, cx } from '../components/ui'
+import { Callout, PageHeader, Progress, SectionTitle, Tag } from '../components/ui'
+import { cx } from '../lib/cx'
 
 export function Budgets() {
   const { state, updateCat } = useStore()
@@ -57,7 +58,7 @@ export function Budgets() {
             {withBudget.map((c, i) => {
               const spent = spentBy.get(c.id) ?? 0
               const p = pct(spent, c.budget)
-              const status = p > 100 ? { t: 'Estourou', c: 'red' as const } : p >= elapsed * 100 + 10 && p >= 70 ? { t: 'Atenção', c: 'orange' as const } : { t: 'No ritmo', c: 'green' as const }
+              const status = p > 100 ? { t: 'Estourou', c: 'red' as const } : p === 100 ? { t: 'No limite', c: 'yellow' as const } : p >= elapsed * 100 + 10 && p >= 70 ? { t: 'Atenção', c: 'orange' as const } : { t: 'No ritmo', c: 'green' as const }
               return (
                 <div key={c.id} className="anim-rise group rounded-lg border border-line p-4 transition hover:shadow-[0_2px_8px_var(--line)]" style={{ animationDelay: `${i * 30}ms` }}>
                   <div className="flex items-center gap-2">

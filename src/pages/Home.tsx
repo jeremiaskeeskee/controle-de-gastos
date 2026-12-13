@@ -4,7 +4,8 @@ import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
 import { greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../lib/format'
 import { byCategory, inMonth, totals } from '../lib/selectors'
-import { Callout, PageHeader, Progress, SectionTitle, Tag, cx } from '../components/ui'
+import { Callout, PageHeader, Progress, SectionTitle, Tag } from '../components/ui'
+import { cx } from '../lib/cx'
 import { CategoryDonut } from '../components/CategoryDonut'
 
 

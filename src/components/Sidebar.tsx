@@ -1,19 +1,25 @@
-import { useState } from 'react'
-import { ChevronRight, ChevronsLeft, Moon, Plus, Settings, Sun, Monitor } from 'lucide-react'
+import { useState, useSyncExternalStore } from 'react'
+import { ChevronRight, ChevronsLeft, Cloud, CloudOff, Loader2, LogOut, Moon, Plus, Settings, Sun, Monitor } from 'lucide-react'
+import { useAuth } from '../lib/auth'
+import { displayName, supabase, syncStatus } from '../lib/cloud'
+import { useFeedback } from './feedback'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
 import type { PageId, Theme } from '../lib/types'
-import { cx, dotColor } from './ui'
+import { cx, dotColor } from '../lib/cx'
 
 const PAGES: { id: PageId; icon: string; label: string }[] = [
   { id: 'home', icon: '🏡', label: 'Visão geral' },
   { id: 'transactions', icon: '🧾', label: 'Transações' },
+  { id: 'recurring', icon: '🔁', label: 'Contas fixas' },
+  { id: 'accounts', icon: '🏦', label: 'Contas' },
   { id: 'budgets', icon: '🎯', label: 'Orçamentos' },
   { id: 'categories', icon: '🏷️', label: 'Categorias' },
   { id: 'goals', icon: '🌱', label: 'Metas' },
+  { id: 'report', icon: '📊', label: 'Relatório anual' },
 ]
 
-export function Sidebar({ onClose }: { onClose: () => void }) {
+export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNavigate: () => void }) {
   const { state, setSettings } = useStore()
   const ui = useUI()
   const [catsOpen, setCatsOpen] = useState(true)
@@ -28,7 +34,7 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
 
   const navigate = (p: PageId, category?: string | null) => {
     ui.go(p, { category })
-    if (window.innerWidth < 900) onClose()
+    onNavigate()
   }
 
   return (
@@ -45,7 +51,7 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="px-2">
-        <button onClick={() => ui.quickAdd()} className="flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover">
+        <button onClick={() => { ui.quickAdd(); onNavigate() }} className="flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover">
           <span className="flex size-[22px] items-center justify-center rounded-full bg-accent text-white">
             <Plus size={14} strokeWidth={2.5} />
           </span>
@@ -93,6 +99,7 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
       </nav>
 
       <div className="border-t border-line px-2 py-2">
+        <AccountRow />
         <button onClick={() => navigate('settings')} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover', ui.page === 'settings' && 'bg-active text-ink')}>
           <Settings size={16} className="mx-[3px]" />
           <span>Configurações</span>
@@ -113,5 +120,61 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </aside>
+  )
+}
+
+/** Quem está logado, se está tudo salvo na nuvem e o botão de sair */
+function AccountRow() {
+  const { user, guest, exitGuest, signOut } = useAuth()
+  const { confirm } = useFeedback()
+  const status = useSyncExternalStore(syncStatus.subscribe, syncStatus.get)
+
+  if (!user)
+    return guest && supabase ? (
+      <button onClick={exitGuest} className="mb-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 hover:bg-hover">
+        <LogOut size={16} className="mx-[3px]" />
+        <span>Sair da demonstração</span>
+      </button>
+    ) : null
+
+  const name = displayName(user)
+  const photo = user.user_metadata?.avatar_url as string | undefined
+  const info = {
+    saved: { icon: <Cloud size={12} />, text: 'Salvo na nuvem', cls: 'text-ink-3' },
+    saving: { icon: <Loader2 size={12} className="animate-spin" />, text: 'Salvando…', cls: 'text-ink-3' },
+    offline: { icon: <CloudOff size={12} />, text: 'Sem internet · salvo aqui', cls: 'text-[var(--tag-orange-fg)]' },
+    error: { icon: <CloudOff size={12} />, text: 'Erro ao salvar · tentando', cls: 'text-neg' },
+  }[status]
+
+  const leave = async () => {
+    const pending = status !== 'saved'
+    const ok = await confirm({
+      title: 'Sair da sua conta?',
+      message: pending ? 'Algumas alterações ainda não chegaram à nuvem. Vamos tentar enviar antes de sair.' : 'Seus dados continuam salvos na nuvem e aparecem quando você entrar de novo.',
+      confirmLabel: 'Sair',
+    })
+    if (ok) await signOut()
+  }
+
+  return (
+    <div className="mb-1 flex items-center gap-2 rounded-md px-2 py-1.5">
+      {photo ? (
+        <img src={photo} alt="" referrerPolicy="no-referrer" className="size-7 shrink-0 rounded-full" />
+      ) : (
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-white">{(name || '?').charAt(0).toUpperCase()}</span>
+      )}
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="truncate text-[13px] font-medium text-ink" title={user.email ?? ''}>
+          {name}
+        </div>
+        <div className={cx('flex items-center gap-1 text-[11px]', info.cls)} role="status">
+          {info.icon}
+          {info.text}
+        </div>
+      </div>
+      <button onClick={leave} className="rounded p-1.5 text-ink-3 hover:bg-hover hover:text-ink" aria-label="Sair da conta" title="Sair da conta">
+        <LogOut size={15} />
+      </button>
+    </div>
   )
 }

@@ -10,7 +10,13 @@ export interface UI {
   categoryFilter: string | null
   setCategoryFilter: (id: string | null) => void
   openTx: (id: string | null) => void
-  quickAdd: (preset?: { type?: 'expense' | 'income'; categoryId?: string }) => void
+  quickAdd: (preset?: QuickPreset) => void
+}
+
+export interface QuickPreset {
+  type?: 'expense' | 'income'
+  categoryId?: string
+  repeat?: 'none' | 'monthly' | 'installments'
 }
 
 export const UICtx = createContext<UI | null>(null)

@@ -3,10 +3,13 @@ import { ArrowDown, ArrowUp, Calendar as CalIcon, CircleCheck, CreditCard, Hash,
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
 import type { Transaction, TxType } from '../lib/types'
-import { currentMonth, dayLabel, daysInMonth, money, monthLabel, today } from '../lib/format'
+import { currentMonth, dayLabel, daysInMonth, money, monthLabel, relativeDay, today } from '../lib/format'
 import { inMonth, totals } from '../lib/selectors'
 import { AmountInput, CategorySelect, MethodSelect } from '../components/properties'
-import { Checkbox, InlineText, PageHeader, Tag, cx, dotColor } from '../components/ui'
+import { Checkbox, InlineText, PageHeader, Tag } from '../components/ui'
+import { cx, dotColor, openPicker } from '../lib/cx'
+import { useDeleteTx } from '../components/useDeleteTx'
+import { useMediaQuery } from '../lib/hooks'
 
 type View = 'table' | 'board' | 'calendar'
 type SortKey = 'date' | 'amount' | 'description'
@@ -43,6 +46,8 @@ export function Transactions() {
   }, [state.transactions, ui.month, ui.categoryFilter, typeFilter, q, sort, catById])
 
   const t = totals(rows)
+  // No celular a tabela larga vira uma lista de cartões
+  const isPhone = useMediaQuery('(max-width: 640px)')
 
   const newRow = (extra?: Partial<Transaction>) => {
     const date = ui.month === currentMonth() ? today() : `${ui.month}-01`
@@ -115,7 +120,8 @@ export function Transactions() {
         )}
 
         <div className="mt-2">
-          {view === 'table' && <TableView rows={rows} sort={sort} setSort={setSort} focusId={focusId} onNew={() => newRow()} />}
+          {view === 'table' && isPhone && <MobileList rows={rows} onNew={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, type: cat?.type })} />}
+          {view === 'table' && !isPhone && <TableView rows={rows} sort={sort} setSort={setSort} focusId={focusId} onNew={() => newRow()} />}
           {view === 'board' && <BoardView rows={rows} onNew={(categoryId) => newRow({ categoryId })} />}
           {view === 'calendar' && <CalendarView rows={rows} />}
         </div>
@@ -209,7 +215,8 @@ function TableView({
 }
 
 function Row({ t, autoFocus }: { t: Transaction; autoFocus: boolean }) {
-  const { updateTx, deleteTx } = useStore()
+  const { updateTx } = useStore()
+  const remove = useDeleteTx()
   const { openTx } = useUI()
   const up = (p: Partial<Transaction>) => updateTx(t.id, p)
   return (
@@ -227,15 +234,73 @@ function Row({ t, autoFocus }: { t: Transaction; autoFocus: boolean }) {
       <CategorySelect value={t.categoryId} type={t.type} onChange={(id) => up({ categoryId: id })} />
       <label className="relative flex min-h-[30px] cursor-pointer items-center rounded px-2 hover:bg-hover">
         <span className="tnum">{dayLabel(t.date)}</span>
-        <input type="date" value={t.date} onChange={(e) => e.target.value && up({ date: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Data" />
+        <input type="date" value={t.date} onChange={(e) => e.target.value && up({ date: e.target.value })} onClick={openPicker} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Data" />
       </label>
       <MethodSelect value={t.method} onChange={(m) => up({ method: m })} />
       <div className="flex justify-center">
         <Checkbox checked={t.paid} onChange={(v) => up({ paid: v })} label="Pago" />
       </div>
-      <button onClick={() => deleteTx(t.id)} className="flex justify-center rounded p-1 text-ink-3 opacity-0 group-hover:opacity-100 hover:text-neg" aria-label="Excluir">
+      <button onClick={() => remove(t.id)} className="flex justify-center rounded p-1 text-ink-3 opacity-0 group-hover:opacity-100 hover:text-neg focus:opacity-100" aria-label="Excluir transação" title="Excluir">
         <Trash2 size={14} />
       </button>
+    </div>
+  )
+}
+
+/* ================= LISTA (celular) ================= */
+
+function MobileList({ rows, onNew }: { rows: Transaction[]; onNew: () => void }) {
+  const { catById } = useStore()
+  const { openTx } = useUI()
+  // Agrupa por dia, como um extrato
+  const groups = useMemo(() => {
+    const m = new Map<string, Transaction[]>()
+    for (const t of rows) m.set(t.date, [...(m.get(t.date) ?? []), t])
+    return [...m.entries()]
+  }, [rows])
+
+  if (rows.length === 0)
+    return (
+      <div className="py-10 text-center text-sm text-ink-3">
+        Nenhuma transação por aqui.
+        <button onClick={onNew} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-2 py-3 text-ink-2">
+          <Plus size={15} /> Adicionar a primeira
+        </button>
+      </div>
+    )
+
+  return (
+    <div className="space-y-4 pt-2">
+      {groups.map(([date, list]) => (
+        <section key={date}>
+          <h3 className="mb-1 px-1 text-xs font-medium text-ink-3">{relativeDay(date)}</h3>
+          <ul className="overflow-hidden rounded-lg border border-line">
+            {list.map((t) => {
+              const c = t.categoryId ? catById.get(t.categoryId) : null
+              return (
+                <li key={t.id} className="border-b border-line last:border-b-0">
+                  <button onClick={() => openTx(t.id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-hover">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full text-base" style={{ background: c ? `var(--tag-${c.color}-bg)` : 'var(--hover)' }}>
+                      {c?.emoji ?? '❔'}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cx('block truncate text-sm font-medium', !t.paid && 'text-ink-2')}>{t.description || 'Sem título'}</span>
+                      <span className="block truncate text-xs text-ink-3">
+                        {c?.name ?? 'Sem categoria'} · {t.method}
+                        {!t.paid && ' · pendente'}
+                      </span>
+                    </span>
+                    <span className={cx('tnum shrink-0 text-sm font-medium', t.type === 'income' ? 'text-pos' : 'text-ink')}>
+                      {t.type === 'income' ? '+ ' : '− '}
+                      {money(t.amount)}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }

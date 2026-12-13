@@ -134,3 +134,44 @@ input[type='date'].ghost-input::-webkit-calendar-picker-indicator { opacity: 0.4
 @media (prefers-reduced-motion: reduce) {
   .anim-pop, .anim-peek, .anim-fade, .anim-rise { animation: none; }
 }
+
+/* Impressão / PDF (Relatório anual): só o conteúdo, em fundo branco */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #1f1e1b !important;
+  }
+  aside,
+  header,
+  [role='status'],
+  .print\:hidden {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+  }
+  #root > div > div:first-child {
+    display: none !important; /* barra lateral */
+  }
+  .shadow-pop {
+    box-shadow: none !important;
+  }
+}
+
+/* Quem pediu menos movimento no sistema não vê animações */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

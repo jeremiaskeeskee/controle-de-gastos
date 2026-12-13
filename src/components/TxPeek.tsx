@@ -1,11 +1,13 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Calendar, ChevronsRight, CircleCheck, Copy, CreditCard, Hash, Layers, Tag as TagIcon, Trash2 } from 'lucide-react'
+import { Calendar, ChevronsRight, CircleCheck, Copy, CreditCard, Hash, Landmark, Layers, Repeat, Tag as TagIcon, Trash2 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
 import { fullDayLabel } from '../lib/format'
-import { AmountInput, CategorySelect, MethodSelect, TypeSelect } from './properties'
-import { Checkbox, InlineText } from './ui'
+import { AccountSelect, AmountInput, CategorySelect, MethodSelect, TypeSelect } from './properties'
+import { Checkbox, InlineText, Tag } from './ui'
+import { useDeleteTx } from './useDeleteTx'
+import { useFeedback } from './feedback'
 
 function Prop({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -21,8 +23,10 @@ function Prop({ icon, label, children }: { icon: ReactNode; label: string; child
 
 /** Painel lateral "abrir como página lateral" do Notion */
 export function TxPeek({ id }: { id: string }) {
-  const { state, updateTx, deleteTx, duplicateTx, catById } = useStore()
-  const { openTx } = useUI()
+  const { state, updateTx, duplicateTx, catById } = useStore()
+  const { openTx, go } = useUI()
+  const remove = useDeleteTx()
+  const { toast } = useFeedback()
   const tx = state.transactions.find((t) => t.id === id)
 
   useEffect(() => {
@@ -34,6 +38,7 @@ export function TxPeek({ id }: { id: string }) {
   if (!tx) return null
   const cat = tx.categoryId ? catById.get(tx.categoryId) : null
   const up = (patch: Partial<typeof tx>) => updateTx(tx.id, patch)
+  const rule = tx.recurringId ? state.recurring.find((r) => r.id === tx.recurringId) : null
 
   return createPortal(
     <>
@@ -48,6 +53,7 @@ export function TxPeek({ id }: { id: string }) {
               onClick={() => {
                 duplicateTx(tx.id)
                 openTx(null)
+                toast('Cópia criada.')
               }}
               className="flex items-center gap-1.5 rounded px-2 py-1 text-sm text-ink-2 hover:bg-hover"
             >
@@ -55,8 +61,8 @@ export function TxPeek({ id }: { id: string }) {
             </button>
             <button
               onClick={() => {
-                deleteTx(tx.id)
                 openTx(null)
+                remove(tx.id)
               }}
               className="flex items-center gap-1.5 rounded px-2 py-1 text-sm text-ink-2 hover:bg-hover hover:text-neg"
             >
@@ -87,12 +93,37 @@ export function TxPeek({ id }: { id: string }) {
             </Prop>
             <Prop icon={<Calendar size={15} />} label="Data">
               <div className="flex items-center rounded px-2 hover:bg-hover">
-                <input type="date" value={tx.date} onChange={(e) => e.target.value && up({ date: e.target.value })} className="ghost-input min-h-[30px] text-sm" />
+                <input type="date" value={tx.date} onChange={(e) => e.target.value && up({ date: e.target.value })} className="ghost-input min-h-[30px] cursor-pointer text-sm" />
               </div>
             </Prop>
             <Prop icon={<CreditCard size={15} />} label="Pagamento">
               <MethodSelect value={tx.method} onChange={(m) => up({ method: m })} />
             </Prop>
+            <Prop icon={<Landmark size={15} />} label="Conta">
+              <AccountSelect value={tx.accountId} onChange={(id) => up({ accountId: id })} />
+            </Prop>
+            {(rule || tx.installment) && (
+              <Prop icon={<Repeat size={15} />} label="Repetição">
+                <div className="flex min-h-[30px] items-center gap-2 px-2">
+                  {rule && (
+                    <button
+                      onClick={() => {
+                        openTx(null)
+                        go('recurring')
+                      }}
+                      className="hover:underline"
+                    >
+                      <Tag color="blue">🔁 Conta fixa · todo dia {rule.day}</Tag>
+                    </button>
+                  )}
+                  {tx.installment && (
+                    <Tag color="purple">
+                      Parcela {tx.installment.n} de {tx.installment.total}
+                    </Tag>
+                  )}
+                </div>
+              </Prop>
+            )}
             <Prop icon={<CircleCheck size={15} />} label={tx.type === 'income' ? 'Recebido' : 'Pago'}>
               <div className="flex min-h-[30px] items-center px-2">
                 <Checkbox checked={tx.paid} onChange={(v) => up({ paid: v })} label="Pago" />
@@ -106,7 +137,7 @@ export function TxPeek({ id }: { id: string }) {
             defaultValue={tx.notes}
             key={tx.id}
             onBlur={(e) => e.target.value !== tx.notes && up({ notes: e.target.value })}
-            placeholder="Adicione anotações… (ex.: parcelado em 3x, dividido com a Ana)"
+            placeholder="Adicione anotações… (ex.: dividido com a Ana)"
             rows={6}
             className="ghost-input resize-none text-[15px] leading-relaxed"
           />

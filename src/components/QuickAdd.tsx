@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { METHODS, METHOD_COLOR, type Method, type TxType } from '../lib/types'
-import { dayLabel, money, monthLabel, monthOf, parseMoney, pct, today } from '../lib/format'
-import { Modal, Tag, cx, dotColor } from './ui'
+import type { QuickPreset } from '../lib/ui-context'
+import { currentMonth, dayLabel, money, monthLabel, monthOf, parseMoney, pct, today, uid } from '../lib/format'
+import { splitInstallments } from '../lib/recurring'
+import { Modal, Tag } from './ui'
+import { cx, dotColor } from '../lib/cx'
+import { useFeedback } from './feedback'
 
-export function QuickAdd({ open, onClose, preset }: { open: boolean; onClose: () => void; preset?: { type?: TxType; categoryId?: string } }) {
+type Repeat = 'none' | 'monthly' | 'installments'
+
+export function QuickAdd({ open, onClose, preset }: { open: boolean; onClose: () => void; preset?: QuickPreset }) {
   return (
     <Modal open={open} onClose={onClose} width={540}>
       {open && <Form onClose={onClose} preset={preset} />}
@@ -12,23 +18,44 @@ export function QuickAdd({ open, onClose, preset }: { open: boolean; onClose: ()
   )
 }
 
-function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxType; categoryId?: string } }) {
-  const { state, addTx } = useStore()
+function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }) {
+  const { state, addTx, addTxs, addRecurring } = useStore()
+  const { toast } = useFeedback()
   const [type, setType] = useState<TxType>(preset?.type ?? 'expense')
   const [desc, setDesc] = useState('')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(today())
   const [cat, setCat] = useState<string | null>(preset?.categoryId ?? null)
   const [method, setMethod] = useState<Method>('Pix')
+  const [account, setAccount] = useState<string | null>(state.accounts[0]?.id ?? null)
+  const [repeat, setRepeat] = useState<Repeat>(preset?.repeat ?? 'none')
+  const [count, setCount] = useState(3)
   const cats = state.categories.filter((c) => c.type === type)
   const value = parseMoney(amount)
   const valid = value > 0
+  // No parcelado o valor digitado é o total; o que pesa neste mês é uma parcela
+  const perMonth = repeat === 'installments' ? Math.floor((value * 100) / count) / 100 : value
 
   const submit = () => {
     if (!valid) return
-    addTx({ description: desc.trim() || (cats.find((c) => c.id === cat)?.name ?? 'Sem título'), amount: value, type, date, categoryId: cat, method, paid: date <= today() })
+    const description = desc.trim() || (cats.find((c) => c.id === cat)?.name ?? 'Sem título')
+    if (repeat === 'monthly') {
+      addRecurring({ description, amount: value, type, categoryId: cat, method, accountId: account, day: Number(date.slice(8, 10)), start: monthOf(date), end: null })
+      toast(monthOf(date) > currentMonth() ? `Conta fixa criada. O primeiro lançamento aparece em ${monthLabel(monthOf(date)).toLowerCase()}.` : 'Conta fixa criada. Ela vai aparecer todo mês.', { tone: 'success' })
+    } else if (repeat === 'installments') {
+      const txs = splitInstallments(
+        { type, categoryId: cat, method, notes: '', createdAt: Date.now(), accountId: account },
+        { description, total: value, count, firstDate: date, todayISO: today(), group: uid(), makeId: uid },
+      )
+      addTxs(txs)
+      toast(`${count} parcelas de ${money(txs[txs.length - 1].amount)} lançadas.`, { tone: 'success' })
+    } else {
+      addTx({ description, amount: value, type, date, categoryId: cat, method, accountId: account, paid: date <= today() })
+    }
     onClose()
   }
+
+  const field = 'ghost-input rounded-md border border-line-2 bg-pop px-2 py-1.5 text-sm'
 
   return (
     <form
@@ -45,6 +72,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
             onClick={() => {
               setType(t)
               setCat(null)
+              if (t === 'income' && repeat === 'installments') setRepeat('none')
             }}
             className={cx('-mb-px border-b-2 px-2 pb-2 text-sm', type === t ? 'border-ink font-medium text-ink' : 'border-transparent text-ink-2 hover:text-ink')}
           >
@@ -53,7 +81,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
         ))}
       </div>
 
-      <div className="px-5 pt-4">
+      <div className="max-h-[calc(100dvh-180px)] overflow-y-auto px-5 pt-4">
         <div className="flex items-baseline gap-2">
           <span className="text-2xl font-semibold text-ink-3">R$</span>
           <input
@@ -63,9 +91,14 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
             onChange={(e) => setAmount(e.target.value)}
             placeholder="0,00"
             className={cx('ghost-input tnum text-[40px] font-bold tracking-tight', type === 'income' && 'text-pos')}
-            aria-label="Valor"
+            aria-label={repeat === 'installments' ? 'Valor total da compra' : 'Valor'}
           />
         </div>
+        {repeat === 'installments' && valid && (
+          <p className="anim-fade -mt-1 text-sm text-ink-2">
+            Total da compra · <span className="tnum font-medium text-ink">{count}x de {money(perMonth)}</span>
+          </p>
+        )}
         <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Descrição (ex.: Almoço, Uber, Salário…)" className="ghost-input mt-1 text-[17px]" aria-label="Descrição" />
 
         <div className="mt-4 mb-1 text-xs font-medium text-ink-3">Categoria</div>
@@ -75,6 +108,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
               type="button"
               key={c.id}
               onClick={() => setCat(cat === c.id ? null : c.id)}
+              aria-pressed={cat === c.id}
               className={cx('rounded-[4px] ring-offset-1 ring-offset-pop transition', cat === c.id ? 'ring-2 ring-accent' : 'opacity-80 hover:opacity-100')}
             >
               <Tag color={c.color}>
@@ -88,7 +122,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
           <CategoryInfo
             catId={cat}
             date={date}
-            value={value}
+            value={perMonth}
             onFill={(v, d) => {
               setAmount(String(v).replace('.', ','))
               if (d && !desc.trim()) setDesc(d)
@@ -96,19 +130,57 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
           />
         )}
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="mt-4 mb-1 text-xs font-medium text-ink-3">Repetir</div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex rounded-md bg-hover p-0.5 text-xs" role="radiogroup" aria-label="Repetir">
+            {(
+              [
+                ['none', 'Não repete'],
+                ['monthly', 'Todo mês'],
+                ...(type === 'expense' ? [['installments', 'Parcelado']] : []),
+              ] as [Repeat, string][]
+            ).map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={repeat === k} onClick={() => setRepeat(k)} className={cx('rounded px-2.5 py-1', repeat === k ? 'bg-page text-ink shadow-sm' : 'text-ink-2 hover:text-ink')}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {repeat === 'installments' && (
+            <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="ghost-input w-auto rounded-md border border-line-2 bg-pop px-2 py-1 text-xs" aria-label="Número de parcelas">
+              {Array.from({ length: 47 }, (_, i) => i + 2).map((n) => (
+                <option key={n} value={n}>
+                  {n}x
+                </option>
+              ))}
+            </select>
+          )}
+          {repeat === 'monthly' && <span className="text-xs text-ink-3">todo dia {Number(date.slice(8, 10))}, até você pausar</span>}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-ink-3">Data</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="ghost-input rounded-md border border-line-2 px-2 py-1.5 text-sm" />
+            <span className="mb-1 block text-xs font-medium text-ink-3">{repeat === 'none' ? 'Data' : 'Primeira data'}</span>
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={field} />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-ink-3">Pagamento</span>
-            <select value={method} onChange={(e) => setMethod(e.target.value as Method)} className="ghost-input rounded-md border border-line-2 bg-pop px-2 py-1.5 text-sm">
+            <select value={method} onChange={(e) => setMethod(e.target.value as Method)} className={field}>
               {METHODS.map((m) => (
                 <option key={m} value={m}>
                   {m}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="col-span-2 block sm:col-span-1">
+            <span className="mb-1 block text-xs font-medium text-ink-3">Conta</span>
+            <select value={account ?? ''} onChange={(e) => setAccount(e.target.value || null)} className={field}>
+              {state.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.emoji} {a.name}
+                </option>
+              ))}
+              <option value="">Sem conta</option>
             </select>
           </label>
         </div>
@@ -126,7 +198,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: { type?: TxTy
             Cancelar
           </button>
           <button type="submit" disabled={!valid} className="h-8 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-40">
-            Adicionar
+            {repeat === 'monthly' ? 'Criar conta fixa' : repeat === 'installments' ? `Lançar ${count} parcelas` : 'Adicionar'}
           </button>
         </div>
       </div>

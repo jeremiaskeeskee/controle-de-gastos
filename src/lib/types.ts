@@ -63,6 +63,47 @@ export interface Transaction {
   createdAt: number
   /** Movimentação ligada a uma meta (guardar = despesa, retirar = receita) */
   goalId?: string | null
+  /** Conta/carteira de onde o dinheiro saiu ou para onde entrou */
+  accountId?: string | null
+  /** Gerada por uma transação fixa (mensal) */
+  recurringId?: string | null
+  /** Parcela de uma compra parcelada */
+  installment?: Installment | null
+}
+
+export interface Installment {
+  group: string
+  n: number
+  total: number
+}
+
+/** Regra de transação fixa: gera um lançamento por mês automaticamente */
+export interface Recurring {
+  id: string
+  description: string
+  amount: number
+  type: TxType
+  categoryId: string | null
+  method: Method
+  accountId: string | null
+  /** Dia do mês (1–31; meses mais curtos usam o último dia) */
+  day: number
+  /** Primeiro mês, 'YYYY-MM' */
+  start: string
+  /** Último mês (inclusive) ou null para sem fim */
+  end: string | null
+  /** Meses em que o lançamento foi apagado de propósito e não deve voltar */
+  skipped: string[]
+  active: boolean
+}
+
+export interface Account {
+  id: string
+  name: string
+  emoji: string
+  color: TagColor
+  /** Saldo inicial, antes das transações registradas */
+  initial: number
 }
 
 export interface Goal {
@@ -81,6 +122,8 @@ export interface Settings {
   theme: Theme
   name: string
   sidebarOpen: boolean
+  /** true enquanto o usuário está explorando os dados de exemplo */
+  demo: boolean
 }
 
 export interface AppState {
@@ -88,7 +131,9 @@ export interface AppState {
   transactions: Transaction[]
   categories: Category[]
   goals: Goal[]
+  recurring: Recurring[]
+  accounts: Account[]
   settings: Settings
 }
 
-export type PageId = 'home' | 'transactions' | 'categories' | 'budgets' | 'goals' | 'settings'
+export type PageId = 'home' | 'transactions' | 'recurring' | 'accounts' | 'categories' | 'budgets' | 'goals' | 'report' | 'settings'

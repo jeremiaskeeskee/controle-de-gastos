@@ -4,7 +4,9 @@ import { useStore } from '../lib/store'
 import type { Goal } from '../lib/types'
 import { dayLabel, money, parseMoney, pct, relativeDay, today } from '../lib/format'
 import { AmountInput } from '../components/properties'
-import { Callout, ColorList, cx, EmojiButton, InlineText, MenuItem, MenuSep, PageHeader, Popover, Progress, Tag } from '../components/ui'
+import { useFeedback } from '../components/feedback'
+import { cx, openPicker } from '../lib/cx'
+import { Callout, ColorList, EmojiButton, InlineText, MenuItem, MenuSep, PageHeader, Popover, Progress, Tag } from '../components/ui'
 
 export function Goals() {
   const { state, addGoal } = useStore()
@@ -33,7 +35,8 @@ export function Goals() {
 }
 
 function GoalCard({ g, delay }: { g: Goal; delay: number }) {
-  const { state, updateGoal, deleteGoal, moveGoal, deleteTx } = useStore()
+  const { state, updateGoal, deleteGoal, moveGoal, deleteTx, restoreTx } = useStore()
+  const { confirm, toast } = useFeedback()
   const history = useMemo(
     () => state.transactions.filter((t) => t.goalId === g.id).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
     [state.transactions, g.id],
@@ -110,7 +113,10 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
                     {save ? '+' : '−'} {money(t.amount)}
                   </span>
                   <button
-                    onClick={() => confirm('Desfazer este registro? O valor volta para o saldo da meta.') && deleteTx(t.id)}
+                    onClick={() => {
+                      const removed = deleteTx(t.id)
+                      if (removed) toast(`Registro removido. ${money(removed.amount)} ${save ? 'saiu da' : 'voltou para a'} meta.`, { undo: () => restoreTx(removed) })
+                    }}
                     className="rounded p-0.5 text-ink-3 opacity-0 group-hover/h:opacity-100 hover:text-neg"
                     aria-label="Desfazer registro"
                     title="Desfazer"
@@ -127,7 +133,7 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 text-sm">
         <label className="relative flex items-center gap-1 rounded px-1 py-0.5 text-xs text-ink-2 hover:bg-hover">
           📅 {g.deadline ? dayLabel(g.deadline) : 'Sem prazo'}
-          <input type="date" value={g.deadline ?? ''} onChange={(e) => updateGoal(g.id, { deadline: e.target.value || null })} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Prazo" />
+          <input type="date" value={g.deadline ?? ''} onChange={(e) => updateGoal(g.id, { deadline: e.target.value || null })} onClick={openPicker} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Prazo" />
         </label>
         <button ref={setDepAnchor} onClick={() => setDepOpen((o) => !o)} className="flex items-center gap-1.5 rounded-md border border-line-2 px-2 py-1 text-xs font-medium hover:bg-hover">
           <PiggyBank size={14} /> Guardar
@@ -163,9 +169,15 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
             <MenuItem
               danger
               icon={<Trash2 size={15} />}
-              onClick={() => {
-                if (confirm(`Excluir a meta "${g.name}"?`)) deleteGoal(g.id)
+              onClick={async () => {
                 setMenu('none')
+                const ok = await confirm({
+                  title: `Excluir a meta “${g.name}”?`,
+                  message: 'O histórico de depósitos e retiradas continua nas suas transações.',
+                  confirmLabel: 'Excluir',
+                  danger: true,
+                })
+                if (ok) deleteGoal(g.id)
               }}
             >
               Excluir meta

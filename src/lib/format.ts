@@ -67,12 +67,27 @@ export const greeting = () => {
   return 'Boa noite'
 }
 
-/** Converte "1.234,56" / "1234.56" / "R$ 12" em número */
+/**
+ * Converte o que a pessoa digitou em número, no jeito brasileiro:
+ * "1.234,56" → 1234.56 · "1.500" → 1500 · "12,5" → 12.5 · "R$ 2.000" → 2000 · "12.50" → 12.5
+ * Valores são sempre positivos (o tipo receita/despesa define o sinal).
+ */
 export const parseMoney = (raw: string): number => {
-  let s = raw.replace(/[^\d,.-]/g, '')
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.')
+  let s = raw.replace(/[^\d,.]/g, '')
+  if (!s) return 0
+  if (s.includes(',')) {
+    // vírgula é o separador decimal; pontos são de milhar
+    s = s.replace(/\./g, '').replace(',', '.')
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    // "1.500" ou "1.234.567": pontos de milhar
+    s = s.replace(/\./g, '')
+  } else {
+    // "12.50": ponto como decimal; se houver vários pontos, só o último conta
+    const last = s.lastIndexOf('.')
+    if (last !== -1) s = s.slice(0, last).replace(/\./g, '') + '.' + s.slice(last + 1)
+  }
   const n = parseFloat(s)
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
+  return Number.isFinite(n) ? Math.round(Math.abs(n) * 100) / 100 : 0
 }
 
 export const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0)

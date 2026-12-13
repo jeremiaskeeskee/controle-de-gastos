@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { METHODS, METHOD_COLOR, type Method, type TxType } from '../lib/types'
 import { money, parseMoney } from '../lib/format'
-import { MenuItem, MenuLabel, MenuSep, Popover, Tag, cx } from './ui'
+import { MenuItem, MenuLabel, MenuSep, Popover, Tag } from './ui'
+import { cx } from '../lib/cx'
 
 /** Célula/prop clicável que abre um popover */
 function PopCell({ children, menu, width = 240, className }: { children: ReactNode; menu: (close: () => void) => ReactNode; width?: number; className?: string }) {
@@ -171,15 +172,17 @@ export const TypeTag = ({ type }: { type: TxType }) => (type === 'income' ? <Tag
 
 /** Valor monetário editável */
 export function AmountInput({ value, type, onCommit, className, autoFocus }: { value: number; type: TxType; onCommit: (n: number) => void; className?: string; autoFocus?: boolean }) {
+  const toRaw = (n: number) => (n ? String(n).replace('.', ',') : '')
   const [editing, setEditing] = useState(!!autoFocus)
-  const [raw, setRaw] = useState('')
-  useEffect(() => {
-    if (editing) setRaw(value ? String(value).replace('.', ',') : '')
-  }, [editing, value])
+  const [raw, setRaw] = useState(() => toRaw(value))
+  const startEdit = () => {
+    setRaw(toRaw(value))
+    setEditing(true)
+  }
 
   if (!editing)
     return (
-      <button onClick={() => setEditing(true)} className={cx('tnum flex min-h-[30px] w-full items-center justify-end rounded px-2 hover:bg-hover', type === 'income' ? 'text-pos' : 'text-ink', className)}>
+      <button onClick={startEdit} className={cx('tnum flex min-h-[30px] w-full items-center justify-end rounded px-2 hover:bg-hover', type === 'income' ? 'text-pos' : 'text-ink', className)}>
         {value ? (type === 'income' ? '+ ' : '') + money(value) : <span className="text-ink-3">R$ 0,00</span>}
       </button>
     )
@@ -199,7 +202,64 @@ export function AmountInput({ value, type, onCommit, className, autoFocus }: { v
         if (e.key === 'Escape') setEditing(false)
       }}
       placeholder="0,00"
+      aria-label="Valor"
       className={cx('tnum min-h-[30px] w-full rounded bg-page px-2 text-right outline-2 outline-accent', className)}
     />
+  )
+}
+
+export function AccountTag({ id }: { id: string | null | undefined }) {
+  const { accById } = useStore()
+  const a = id ? accById.get(id) : null
+  if (!a) return <span className="text-ink-3">Nenhuma</span>
+  return (
+    <Tag color={a.color}>
+      {a.emoji} {a.name}
+    </Tag>
+  )
+}
+
+export function AccountSelect({ value, onChange, className }: { value: string | null | undefined; onChange: (id: string | null) => void; className?: string }) {
+  const { state } = useStore()
+  return (
+    <PopCell
+      className={className}
+      width={230}
+      menu={(close) => (
+        <div className="p-1">
+          <MenuLabel>Conta</MenuLabel>
+          {state.accounts.map((a) => (
+            <MenuItem
+              key={a.id}
+              onClick={() => {
+                onChange(a.id)
+                close()
+              }}
+              right={value === a.id ? <Check size={14} /> : null}
+            >
+              <Tag color={a.color}>
+                {a.emoji} {a.name}
+              </Tag>
+            </MenuItem>
+          ))}
+          {state.accounts.length === 0 && <p className="px-2 py-1.5 text-xs text-ink-3">Crie contas na página Contas.</p>}
+          {value && (
+            <>
+              <MenuSep />
+              <MenuItem
+                onClick={() => {
+                  onChange(null)
+                  close()
+                }}
+              >
+                <span className="text-ink-2">Sem conta</span>
+              </MenuItem>
+            </>
+          )}
+        </div>
+      )}
+    >
+      <AccountTag id={value} />
+    </PopCell>
   )
 }

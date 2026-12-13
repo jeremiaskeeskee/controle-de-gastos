@@ -3,13 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Caderno — controle de gastos organizado como um caderno: transações, categorias, orçamentos e metas." />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#5a4fcf" />
+    <meta name="description" content="Caderno — controle de gastos organizado como um caderno: transações, contas fixas, parcelas, orçamentos e metas. Seus dados ficam no seu navegador." />
     <title>Caderno · Controle de Gastos</title>
+
+    <!-- Prévia ao compartilhar o link (WhatsApp, LinkedIn, X…). Ao publicar, troque pelos endereços completos do site. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Caderno · Controle de Gastos" />
+    <meta property="og:description" content="Seu dinheiro organizado como um caderno: transações, contas fixas, orçamentos e metas — bonito, simples e privado." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
       try {
-        var s = JSON.parse(localStorage.getItem('caderno:v1') || '{}');
-        var t = s.settings && s.settings.theme;
+        var t = localStorage.getItem('caderno:tema');
         if (t === 'dark' || (!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
       } catch (e) {}
     </script>

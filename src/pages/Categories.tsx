@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { MoreHorizontal, Palette, Plus, Trash2, ArrowRight } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
+import { useFeedback } from '../components/feedback'
 import type { Category, TxType } from '../lib/types'
 import { currentMonth, money } from '../lib/format'
 import { inMonth } from '../lib/selectors'
@@ -51,7 +52,8 @@ export function Categories() {
 }
 
 function CatCard({ c, stat, delay }: { c: Category; stat?: { month: number; count: number }; delay: number }) {
-  const { updateCat, deleteCat } = useStore()
+  const { state, updateCat, deleteCat } = useStore()
+  const { confirm, toast } = useFeedback()
   const ui = useUI()
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const [menu, setMenu] = useState<'none' | 'main' | 'color'>('none')
@@ -87,9 +89,18 @@ function CatCard({ c, stat, delay }: { c: Category; stat?: { month: number; coun
             <MenuItem
               danger
               icon={<Trash2 size={15} />}
-              onClick={() => {
-                if (confirm(`Excluir a categoria "${c.name}"? As transações ficarão sem categoria.`)) deleteCat(c.id)
+              onClick={async () => {
                 setMenu('none')
+                const used = state.transactions.filter((t) => t.categoryId === c.id).length
+                const ok = await confirm({
+                  title: `Excluir a categoria “${c.name}”?`,
+                  message: used ? `${used} ${used === 1 ? 'transação ficará' : 'transações ficarão'} sem categoria. Nenhuma transação é apagada.` : 'Nenhuma transação usa esta categoria.',
+                  confirmLabel: 'Excluir',
+                  danger: true,
+                })
+                if (!ok) return
+                deleteCat(c.id)
+                toast('Categoria excluída.')
               }}
             >
               Excluir categoria

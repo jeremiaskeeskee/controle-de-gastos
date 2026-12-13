@@ -1,5 +1,6 @@
-import type { AppState, Category, Goal, Method, Transaction } from './types'
+import type { Account, AppState, Category, Goal, Method, Recurring, Settings, Transaction } from './types'
 import { currentMonth, daysInMonth, shiftMonth, today, uid } from './format'
+import { materializeRecurring, splitInstallments } from './recurring'
 
 export const defaultCategories = (): Category[] => [
   { id: 'c-moradia', name: 'Moradia', emoji: '🏠', color: 'brown', type: 'expense', budget: 1800 },
@@ -16,6 +17,13 @@ export const defaultCategories = (): Category[] => [
   { id: 'c-rendimentos', name: 'Rendimentos', emoji: '📈', color: 'purple', type: 'income', budget: 0 },
 ]
 
+export const defaultAccounts = (): Account[] => [
+  { id: 'a-principal', name: 'Conta principal', emoji: '🏦', color: 'blue', initial: 0 },
+  { id: 'a-carteira', name: 'Carteira', emoji: '👛', color: 'yellow', initial: 0 },
+]
+
+export const defaultSettings = (): Settings => ({ theme: 'system', name: '', sidebarOpen: true, demo: false })
+
 /** Gerador pseudo-aleatório determinístico para os dados de exemplo */
 const rng = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647
@@ -24,7 +32,7 @@ const rng = (seed: number) => () => {
 
 type Template = { d: string; c: string; min: number; max: number; m: Method; per: number }
 
-const recurring: { d: string; c: string; v: number; day: number; m: Method; type?: 'income' }[] = [
+const fixed: { d: string; c: string; v: number; day: number; m: Method; type?: 'income' }[] = [
   { d: 'Salário', c: 'c-salario', v: 6200, day: 5, m: 'Transferência', type: 'income' },
   { d: 'Aluguel', c: 'c-moradia', v: 1450, day: 6, m: 'Pix' },
   { d: 'Conta de luz', c: 'c-moradia', v: 168.4, day: 12, m: 'Boleto' },
@@ -39,10 +47,10 @@ const recurring: { d: string; c: string; v: number; day: number; m: Method; type
 const variable: Template[] = [
   { d: 'Supermercado', c: 'c-mercado', min: 90, max: 320, m: 'Cartão de débito', per: 4 },
   { d: 'Hortifruti', c: 'c-mercado', min: 25, max: 70, m: 'Pix', per: 3 },
-  { d: 'Padaria', c: 'c-mercado', min: 12, max: 38, m: 'Pix', per: 4 },
+  { d: 'Padaria', c: 'c-mercado', min: 12, max: 38, m: 'Dinheiro', per: 4 },
   { d: 'iFood', c: 'c-restaurantes', min: 38, max: 85, m: 'Cartão de crédito', per: 3 },
   { d: 'Almoço com amigos', c: 'c-restaurantes', min: 55, max: 130, m: 'Cartão de crédito', per: 1 },
-  { d: 'Café', c: 'c-restaurantes', min: 9, max: 22, m: 'Pix', per: 3 },
+  { d: 'Café', c: 'c-restaurantes', min: 9, max: 22, m: 'Dinheiro', per: 3 },
   { d: 'Uber', c: 'c-transporte', min: 14, max: 42, m: 'Cartão de crédito', per: 4 },
   { d: 'Combustível', c: 'c-transporte', min: 150, max: 230, m: 'Cartão de débito', per: 1 },
   { d: 'Farmácia', c: 'c-saude', min: 25, max: 110, m: 'Cartão de débito', per: 1 },
@@ -58,27 +66,12 @@ export const sampleTransactions = (): Transaction[] => {
   const cur = currentMonth()
   const list: Transaction[] = []
   const push = (t: Omit<Transaction, 'id' | 'createdAt' | 'notes'> & { notes?: string }) =>
-    list.push({ id: uid(), createdAt: Date.now() - list.length, notes: '', ...t })
+    list.push({ id: uid(), createdAt: Date.now() - list.length, notes: '', accountId: t.method === 'Dinheiro' ? 'a-carteira' : 'a-principal', ...t })
 
   for (let back = 3; back >= 0; back--) {
     const month = shiftMonth(cur, -back)
     const dim = daysInMonth(month)
     const date = (day: number) => `${month}-${String(Math.min(day, dim)).padStart(2, '0')}`
-
-    for (const r of recurring) {
-      const d = date(r.day)
-      const isFuture = d > now
-      if (isFuture && back === 0 && r.type === 'income') continue
-      push({
-        description: r.d,
-        amount: r.v,
-        type: r.type ?? 'expense',
-        categoryId: r.c,
-        date: d,
-        method: r.m,
-        paid: !isFuture,
-      })
-    }
 
     if (back <= 2 && rand() > 0.3) {
       push({ description: 'Projeto freela', amount: Math.round(600 + rand() * 1400), type: 'income', categoryId: 'c-freela', date: date(Math.ceil(rand() * 26)), method: 'Pix', paid: true })
@@ -110,18 +103,51 @@ export const sampleGoals = (): Goal[] => [
   { id: uid(), name: 'Notebook novo', emoji: '💻', color: 'purple', target: 7500, saved: 6200, deadline: null },
 ]
 
-export const sampleState = (): AppState => ({
-  version: 1,
-  transactions: sampleTransactions(),
-  categories: defaultCategories(),
-  goals: sampleGoals(),
-  settings: { theme: 'system', name: '', sidebarOpen: true },
-})
+/** Contas fixas do exemplo viram regras de verdade, começando 3 meses atrás */
+const sampleRecurring = (): Recurring[] =>
+  fixed.map((f) => ({
+    id: uid(),
+    description: f.d,
+    amount: f.v,
+    type: f.type ?? 'expense',
+    categoryId: f.c,
+    method: f.m,
+    accountId: 'a-principal',
+    day: f.day,
+    start: shiftMonth(currentMonth(), -3),
+    end: null,
+    skipped: [],
+    active: true,
+  }))
 
-export const emptyState = (keep?: AppState['settings']): AppState => ({
+export const sampleState = (): AppState => {
+  const base: AppState = {
+    version: 1,
+    transactions: sampleTransactions(),
+    categories: defaultCategories(),
+    goals: sampleGoals(),
+    recurring: sampleRecurring(),
+    accounts: [
+      { id: 'a-principal', name: 'Conta principal', emoji: '🏦', color: 'blue', initial: 3200 },
+      { id: 'a-carteira', name: 'Carteira', emoji: '👛', color: 'yellow', initial: 900 },
+    ],
+    settings: { ...defaultSettings(), demo: true },
+  }
+  // Uma compra parcelada de exemplo
+  const fone = splitInstallments(
+    { type: 'expense', categoryId: 'c-lazer', method: 'Cartão de crédito', notes: '', createdAt: Date.now(), accountId: 'a-principal' },
+    { description: 'Fone de ouvido', total: 899.7, count: 3, firstDate: `${shiftMonth(currentMonth(), -1)}-14`, todayISO: today(), group: uid(), makeId: uid },
+  )
+  const withInstallments = { ...base, transactions: [...fone, ...base.transactions] }
+  return materializeRecurring(withInstallments, currentMonth(), today(), uid)
+}
+
+export const emptyState = (keep?: Settings): AppState => ({
   version: 1,
   transactions: [],
   categories: defaultCategories(),
   goals: [],
-  settings: keep ?? { theme: 'system', name: '', sidebarOpen: true },
+  recurring: [],
+  accounts: defaultAccounts(),
+  settings: { ...(keep ?? defaultSettings()), demo: false },
 })

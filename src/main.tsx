@@ -8,3 +8,12 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// App instalável e com abertura offline (só na versão de produção, para não atrapalhar o desenvolvimento)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      /* sem service worker o app funciona normalmente, só não abre offline */
+    })
+  })
+}

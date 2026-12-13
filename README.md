@@ -2,7 +2,7 @@
 
 Um app de finanças pessoais organizado como um caderno: páginas com ícone, tabelas editáveis, quadros, calendário e etiquetas coloridas. Bonito, simples e privado: cada pessoa entra com **Google** ou e-mail e o caderno fica salvo na própria conta, sincronizado entre aparelhos.
 
-**[▶ Abrir o app](https://controle-de-gastos.vercel.app/)** (abre em modo demonstração, com dados de exemplo)
+**[▶ Abrir o app](https://caderno-financas.vercel.app/)** (abre em modo demonstração, com dados de exemplo)
 
 ![Visão geral do Caderno](docs/screenshots/visao-geral.png)
 

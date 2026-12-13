@@ -43,11 +43,11 @@ O código já está pronto. Falta ligar ele ao **seu** projeto Supabase. São 4 
 
 No Supabase, **Authentication → URL Configuration**:
 
-- **Site URL**: o endereço do site publicado (`https://controle-de-gastos.vercel.app/`). Enquanto não publicar, use `http://localhost:5173`.
+- **Site URL**: o endereço do site publicado (`https://caderno-financas.vercel.app/`). Enquanto não publicar, use `http://localhost:5173`.
 - **Redirect URLs**: adicione todos os endereços onde você abre o app:
   - `http://localhost:5173/**`
   - `http://127.0.0.1:5500/**` (Live Server)
-  - `https://controle-de-gastos.vercel.app/**` (site publicado)
+  - `https://caderno-financas.vercel.app/**` (site publicado)
 
 ### Opcional
 - **Authentication → Emails**: traduza os textos dos e-mails de confirmação e de "esqueci a senha" para português.

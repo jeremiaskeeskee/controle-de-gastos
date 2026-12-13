@@ -5,8 +5,12 @@ import { sanitizeState } from './sanitize'
 /* Nuvem (Supabase): login e o caderno de cada pessoa, guardado como um único JSON por conta.
    Uma cópia fica no navegador para abrir rápido e continuar funcionando sem internet. */
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// Aceita os nomes do .env.local (VITE_*) e os que a integração Supabase da Vercel cria (NEXT_PUBLIC_*).
+const env = import.meta.env
+const url = (env.VITE_SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL) as string | undefined
+const key = (env.VITE_SUPABASE_ANON_KEY ??
+  env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+  env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) as string | undefined
 
 /** null quando o projeto ainda não foi configurado (.env.local) */
 export const supabase: SupabaseClient | null =

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
-import { currentMonth, greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../lib/format'
+import { greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../lib/format'
 import { byCategory, inMonth, totals } from '../lib/selectors'
 import { Callout, Progress, SectionTitle, Tag } from '../components/ui'
 import { HelpButton } from '../components/Tour'
@@ -10,7 +10,6 @@ import { MonthHero, SixMonths } from '../components/HomeCharts'
 import { cx } from '../lib/cx'
 import { CategoryDonut } from '../components/CategoryDonut'
 import { QuickPhrase } from '../components/QuickPhrase'
-import { SpendToday } from '../components/SpendToday'
 import { Bills } from '../components/Bills'
 
 
@@ -48,11 +47,10 @@ export function Home() {
           <MonthHero month={month} txs={txs} prevTxs={prevTxs} />
         </div>
 
-        {/* O dia de hoje: contas a vencer, lançar rápido e quanto ainda dá para gastar */}
+        {/* O dia de hoje: contas a vencer e lançar rápido */}
         <div className="anim-rise space-y-3" style={{ animationDelay: '80ms' }}>
           <Bills />
           <QuickPhrase />
-          {month === currentMonth() && <SpendToday />}
         </div>
 
         {overBudget.length > 0 ? (

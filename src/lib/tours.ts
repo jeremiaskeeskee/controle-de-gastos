@@ -34,11 +34,6 @@ export const TOURS: Record<TourId, TourStep[]> = {
       text: 'Escreva do jeito que você fala, como “mercado 45 pix ontem”, e aperte Enter. O Caderno entende valor, data, pagamento e categoria.',
     },
     {
-      target: 'spend-today',
-      title: 'Quanto posso gastar hoje',
-      text: 'O que sobra da sua renda dividido pelos dias que faltam no mês. Se passar do valor hoje, amanhã ele se ajusta.',
-    },
-    {
       target: 'month-switcher',
       title: 'Trocar de mês',
       text: 'Use as setas para ver os meses anteriores ou planejar os próximos.',

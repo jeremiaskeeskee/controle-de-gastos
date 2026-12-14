@@ -128,7 +128,7 @@ export function SettingsPage() {
 
         <section>
           <SectionTitle>Renda e trabalho</SectionTitle>
-          <Row title="Renda mensal" desc="O que cai na sua conta por mês, já com descontos. Usada no “quanto posso gastar hoje”.">
+          <Row title="Renda mensal" desc="O que cai na sua conta por mês, já com descontos. Usada para mostrar o preço dos gastos em horas de trabalho.">
             <div className="w-40 rounded-md border border-line-2">
               <AmountInput value={state.settings.income} type="expense" onCommit={(n) => setSettings({ income: n })} />
             </div>

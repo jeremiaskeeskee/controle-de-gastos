@@ -83,13 +83,13 @@ function Preview() {
         <PhraseDemo />
       </div>
 
-      <div className="rounded-xl border border-line p-3.5 shadow-pop" style={{ background: 'var(--tag-green-bg)' }}>
-        <div className="text-xs text-ink-2">Hoje você ainda pode gastar</div>
-        <div className="tnum mt-0.5 text-2xl font-bold tracking-tight text-pos">R$ 84,20</div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10">
-          <div className="h-full w-[62%] rounded-full bg-pos" />
+      <div className="bg-brand rounded-xl p-3.5 text-white shadow-pop">
+        <div className="text-xs text-white/75">Saldo de dezembro</div>
+        <div className="tnum mt-0.5 text-2xl font-bold tracking-tight">R$ 2.656,85</div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full w-[42%] rounded-full bg-white" />
         </div>
-        <div className="mt-1.5 text-[11px] text-ink-3">Faltam 17 dias no mês</div>
+        <div className="mt-1.5 text-[11px] text-white/80">42% da renda guardada</div>
       </div>
 
       <div className="rounded-xl border border-line bg-card p-3.5 shadow-pop">
@@ -140,7 +140,7 @@ function Preview() {
 
 const FEATURES = [
   { icon: '✍️', title: 'Anote em segundos', text: 'Escreva “mercado 45 pix” e pronto.' },
-  { icon: '📅', title: 'Saiba o limite do dia', text: 'Quanto ainda dá para gastar hoje.' },
+  { icon: '📊', title: 'O mês num olhar', text: 'Saldo, gráficos e comparação entre meses.' },
   { icon: '💳', title: 'Cartão sob controle', text: 'Faturas, parcelas e vencimentos.' },
 ]
 
@@ -165,7 +165,7 @@ export function Showcase() {
       </div>
 
       <h1 className="mt-6 max-w-[620px] text-[30px] leading-[1.12] font-bold tracking-tight sm:text-[40px] lg:mt-5 lg:text-[42px]">
-        Saiba para onde vai seu dinheiro e <span className="text-accent">quanto ainda pode gastar hoje</span>.
+        Saiba para onde vai seu dinheiro e <span className="text-accent">quanto sobra no fim do mês</span>.
       </h1>
       <p className="mt-4 max-w-[540px] text-[15px] leading-relaxed text-ink-2 sm:text-base">
         Um caderno de finanças simples: anote gastos escrevendo uma frase, acompanhe a fatura do cartão, crie orçamentos e veja suas metas avançarem.

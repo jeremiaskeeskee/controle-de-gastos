@@ -1,5 +1,5 @@
 import type { AppState, Settings, Transaction } from './types'
-import { daysInMonth, monthOf, shiftMonth, toISODate } from './format'
+import { monthOf, shiftMonth, toISODate } from './format'
 import { invoicesOf, isCard } from './cards'
 import { normalize } from './quickParse'
 
@@ -7,62 +7,6 @@ import { normalize } from './quickParse'
    Todas são funções puras (recebem o estado e a data de hoje), testadas em insights.test.ts. */
 
 const round2 = (n: number) => Math.round(n * 100) / 100
-
-/* ---------- 2. Quanto posso gastar hoje ---------- */
-
-export interface SpendToday {
-  /** Renda considerada no mês */
-  income: number
-  /** Despesas do mês antes de hoje */
-  spentBefore: number
-  /** Gasto de hoje */
-  spentToday: number
-  /** Despesas já agendadas para o resto do mês (contas fixas, parcelas…) */
-  committed: number
-  /** Dias que faltam, contando hoje */
-  daysLeft: number
-  /** Quanto dá para gastar por dia até o fim do mês */
-  perDay: number
-  /** Quanto ainda dá para gastar hoje (negativo = passou do ideal) */
-  leftToday: number
-  /** Sobra do mês se não gastar mais nada além do agendado */
-  monthLeft: number
-}
-
-/**
- * Renda do mês − o que já foi gasto − o que ainda vai vencer, dividido pelos dias que faltam.
- * A renda é a maior entre a informada nas Configurações e as receitas lançadas no mês.
- * Devolve null quando não há renda nenhuma para calcular.
- */
-export function spendToday(state: AppState, todayISO: string): SpendToday | null {
-  const month = monthOf(todayISO)
-  let incomeTx = 0
-  let spentBefore = 0
-  let spentToday = 0
-  let committed = 0
-  for (const t of state.transactions) {
-    if (monthOf(t.date) !== month) continue
-    if (t.type === 'income') incomeTx += t.amount
-    else if (t.date < todayISO) spentBefore += t.amount
-    else if (t.date === todayISO) spentToday += t.amount
-    else committed += t.amount
-  }
-  const income = Math.max(incomeTx, state.settings.income)
-  if (income <= 0) return null
-  const daysLeft = daysInMonth(month) - Number(todayISO.slice(8, 10)) + 1
-  const base = income - spentBefore - committed
-  const perDay = Math.max(0, base) / daysLeft
-  return {
-    income: round2(income),
-    spentBefore: round2(spentBefore),
-    spentToday: round2(spentToday),
-    committed: round2(committed),
-    daysLeft,
-    perDay: round2(perDay),
-    leftToday: round2(perDay - spentToday),
-    monthLeft: round2(base - spentToday),
-  }
-}
 
 /* ---------- 4. Preço em horas de trabalho ---------- */
 

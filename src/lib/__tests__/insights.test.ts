@@ -1,45 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { categoryMonthlyAverage, dueLabel, formatWorkTime, goalMonthlyPace, monthsToGoal, spendToday, subscriptions, upcomingBills, workTime } from '../insights'
+import { categoryMonthlyAverage, dueLabel, formatWorkTime, goalMonthlyPace, monthsToGoal, subscriptions, upcomingBills, workTime } from '../insights'
 import { currentInvoice, invoiceFor, invoicesOf, nextToPay, type Card } from '../cards'
 import { emptyState } from '../seed'
 import type { AppState, Transaction } from '../types'
 
-const TODAY = '2026-12-14' // dezembro tem 31 dias: faltam 18, contando hoje
+const TODAY = '2026-12-14'
 let n = 0
 const tx = (p: Partial<Transaction>): Transaction => ({ id: `t${n++}`, description: 'x', amount: 10, type: 'expense', categoryId: null, date: TODAY, method: 'Pix', paid: true, notes: '', createdAt: 0, ...p })
 const withTxs = (txs: Transaction[], patch: Partial<AppState> = {}): AppState => ({ ...emptyState(), transactions: txs, ...patch })
-
-describe('quanto posso gastar hoje', () => {
-  it('divide o que sobra pelos dias que faltam', () => {
-    const s = withTxs([
-      tx({ type: 'income', amount: 5000, date: '2026-12-05' }),
-      tx({ amount: 1400, date: '2026-12-06' }), // já gasto
-      tx({ amount: 200, date: '2026-12-20', paid: false }), // ainda vai vencer
-      tx({ amount: 30 }), // gasto hoje
-    ])
-    const r = spendToday(s, TODAY)!
-    expect(r.daysLeft).toBe(18)
-    expect(r.perDay).toBeCloseTo((5000 - 1400 - 200) / 18, 2)
-    expect(r.leftToday).toBeCloseTo(r.perDay - 30, 2)
-    expect(r.monthLeft).toBe(5000 - 1400 - 200 - 30)
-  })
-
-  it('usa a renda das configurações quando ela ainda não foi lançada', () => {
-    const s = withTxs([], { settings: { ...emptyState().settings, income: 3600 } })
-    expect(spendToday(s, TODAY)!.perDay).toBe(200)
-  })
-
-  it('não mostra nada sem renda', () => {
-    expect(spendToday(withTxs([tx({ amount: 50 })]), TODAY)).toBeNull()
-  })
-
-  it('nunca sugere valor negativo por dia', () => {
-    const s = withTxs([tx({ type: 'income', amount: 100, date: '2026-12-01' }), tx({ amount: 500, date: '2026-12-02' })])
-    const r = spendToday(s, TODAY)!
-    expect(r.perDay).toBe(0)
-    expect(r.monthLeft).toBe(-400)
-  })
-})
 
 describe('preço em horas de trabalho', () => {
   const settings = { income: 3520, workHours: 176, showWorkHours: true } // R$ 20 por hora

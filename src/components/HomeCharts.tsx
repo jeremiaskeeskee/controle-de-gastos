@@ -43,6 +43,7 @@ export function MonthHero({ month, txs, prevTxs }: { month: string; txs: Transac
           <div className="tnum mt-1 text-[38px] leading-none font-extrabold tracking-tight sm:text-[46px]">{money(balance)}</div>
           <div className="mt-2 text-sm text-white/80">{t.income > 0 ? `${pct(t.balance, t.income)}% da renda guardada` : 'Lance suas receitas para ver quanto sobra'}</div>
 
+
           <dl className="mt-5 grid gap-2 sm:grid-cols-3">
             <Metric icon={<ArrowUpRight size={14} />} label="Receitas" value={money(t.income)} />
             <Metric icon={<ArrowDownRight size={14} />} label="Despesas" value={money(t.expense)} hint={delta === null ? undefined : `${delta > 0 ? '↑' : '↓'} ${Math.abs(delta)}% vs. mês anterior`} />

@@ -41,6 +41,7 @@ function transaction(o: Obj): Transaction | null {
     accountId: nullableId(o.accountId),
     recurringId: nullableId(o.recurringId),
     installment: inst,
+    paidFrom: nullableId(o.paidFrom),
   }
 }
 
@@ -67,15 +68,29 @@ function recurring(o: Obj): Recurring | null {
   }
 }
 
+const day = (x: unknown) => (typeof x === 'number' && x >= 1 && x <= 31 ? Math.round(x) : null)
+
 function account(o: Obj): Account | null {
   if (!str(o.id)) return null
-  return { id: str(o.id), name: str(o.name, 'Conta'), emoji: str(o.emoji, '🏦'), color: color(o.color), initial: Math.round(num(o.initial) * 100) / 100 }
+  const closingDay = day(o.closingDay)
+  const dueDay = day(o.dueDay)
+  const card = closingDay !== null && dueDay !== null
+  return { id: str(o.id), name: str(o.name, 'Conta'), emoji: str(o.emoji, '🏦'), color: color(o.color), initial: Math.round(num(o.initial) * 100) / 100, closingDay: card ? closingDay : null, dueDay: card ? dueDay : null }
 }
 
 function settings(o: unknown): Settings {
   const s = isObj(o) ? o : {}
   const theme = s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system'
-  return { theme, name: str(s.name), sidebarOpen: bool(s.sidebarOpen, true), demo: bool(s.demo) }
+  return {
+    theme,
+    name: str(s.name),
+    sidebarOpen: bool(s.sidebarOpen, true),
+    demo: bool(s.demo),
+    income: money(s.income),
+    workHours: Math.min(744, Math.max(1, Math.round(num(s.workHours, 176)))),
+    showWorkHours: bool(s.showWorkHours, true),
+    reminders: bool(s.reminders),
+  }
 }
 
 /** Devolve um estado válido, ou null se o conteúdo não parece um backup do Caderno */

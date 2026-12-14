@@ -89,4 +89,16 @@ describe('contas fixas', () => {
     expect(del.transactions).toHaveLength(2)
     expect(del.transactions.every((t) => t.recurringId === null)).toBe(true)
   })
+
+  it('paga várias transações de uma vez (fatura do cartão) e desfaz', () => {
+    const a = tx({ id: 'a', paid: false })
+    const b = tx({ id: 'b', paid: false })
+    const paid = reducer(state({ transactions: [a, b] }), { type: 'tx/pay', ids: ['a', 'b'], paid: true, paidFrom: 'banco' })
+    expect(paid.transactions.map((t) => [t.paid, t.paidFrom])).toEqual([
+      [true, 'banco'],
+      [true, 'banco'],
+    ])
+    const undone = reducer(paid, { type: 'tx/pay', ids: ['a'], paid: false, paidFrom: null })
+    expect(undone.transactions.find((t) => t.id === 'a')).toMatchObject({ paid: false, paidFrom: null })
+  })
 })

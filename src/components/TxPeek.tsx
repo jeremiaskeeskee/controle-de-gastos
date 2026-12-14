@@ -1,9 +1,11 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Calendar, ChevronsRight, CircleCheck, Copy, CreditCard, Hash, Landmark, Layers, Repeat, Tag as TagIcon, Trash2 } from 'lucide-react'
+import { Calendar, ChevronsRight, CircleCheck, Clock, Copy, CreditCard, Hash, Landmark, Layers, Receipt, Repeat, Tag as TagIcon, Trash2 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
-import { fullDayLabel } from '../lib/format'
+import { dayLabel, fullDayLabel, monthLabel } from '../lib/format'
+import { workTime } from '../lib/insights'
+import { invoiceFor, isCard } from '../lib/cards'
 import { AccountSelect, AmountInput, CategorySelect, MethodSelect, TypeSelect } from './properties'
 import { Checkbox, InlineText, Tag } from './ui'
 import { useDeleteTx } from './useDeleteTx'
@@ -38,6 +40,8 @@ export function TxPeek({ id }: { id: string }) {
   }, [openTx])
 
   if (!tx) return null
+  const acc = state.accounts.find((a) => a.id === tx.accountId)
+  const card = isCard(acc) ? acc : null
   const cat = tx.categoryId ? catById.get(tx.categoryId) : null
   const up = (patch: Partial<typeof tx>) => updateTx(tx.id, patch)
   const rule = tx.recurringId ? state.recurring.find((r) => r.id === tx.recurringId) : null
@@ -88,6 +92,11 @@ export function TxPeek({ id }: { id: string }) {
             <Prop icon={<Hash size={15} />} label="Valor">
               <AmountInput value={tx.amount} type={tx.type} onCommit={(n) => up({ amount: n })} className="!justify-start text-left" />
             </Prop>
+            {tx.type === 'expense' && workTime(tx.amount, state.settings) && (
+              <Prop icon={<Clock size={15} />} label="Em trabalho" editable={false}>
+                <div className="flex min-h-[30px] items-center px-2 text-ink-2">≈ {workTime(tx.amount, state.settings)} do seu trabalho</div>
+              </Prop>
+            )}
             <Prop icon={<Layers size={15} />} label="Tipo">
               <TypeSelect value={tx.type} onChange={(t) => up({ type: t, categoryId: t === tx.type ? tx.categoryId : null })} />
             </Prop>
@@ -103,8 +112,15 @@ export function TxPeek({ id }: { id: string }) {
               <MethodSelect value={tx.method} onChange={(m) => up({ method: m })} />
             </Prop>
             <Prop icon={<Landmark size={15} />} label="Conta">
-              <AccountSelect value={tx.accountId} onChange={(id) => up({ accountId: id })} />
+              <AccountSelect value={tx.accountId} onChange={(id) => up(isCard(state.accounts.find((a) => a.id === id)) ? { accountId: id, method: 'Cartão de crédito', paid: false, paidFrom: null } : { accountId: id, paidFrom: null })} />
             </Prop>
+            {card && tx.type === 'expense' && (
+              <Prop icon={<Receipt size={15} />} label="Fatura" editable={false}>
+                <div className="flex min-h-[30px] items-center px-2 text-ink-2">
+                  {monthLabel(invoiceFor(card, tx.date).key)} · vence {dayLabel(invoiceFor(card, tx.date).dueDate)}
+                </div>
+              </Prop>
+            )}
             {(rule || tx.installment) && (
               <Prop icon={<Repeat size={15} />} label="Repetição" editable={false}>
                 <div className="flex min-h-[30px] items-center gap-2 px-2">

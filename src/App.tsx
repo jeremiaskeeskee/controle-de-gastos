@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { Menu } from 'lucide-react'
 import { StoreProvider, useStore } from './lib/store'
 import { AuthProvider, useAuth } from './lib/auth'
+import { useBillNotifications } from './lib/notify'
 import { supabase } from './lib/cloud'
 import { sampleState } from './lib/seed'
 import { CloudApp } from './components/CloudApp'
@@ -56,6 +57,8 @@ function Shell() {
   const { state, setSettings, catById, onboarding } = useStore()
   const { guest } = useAuth()
   const demoMode = guest || !supabase
+  // Lembretes de contas a vencer (desligados no modo demonstração)
+  useBillNotifications(state, state.settings.reminders && !demoMode && !state.settings.demo)
   const [{ page, category, account }, setRoute] = useState(readHash)
   const [month, setMonth] = useState(currentMonth())
   const [peek, setPeek] = useState<string | null>(null)

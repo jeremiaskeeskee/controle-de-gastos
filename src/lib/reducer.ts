@@ -14,6 +14,7 @@ export type Action =
   | { type: 'tx/delete'; id: string }
   | { type: 'tx/restore'; tx: Transaction }
   | { type: 'tx/duplicate'; id: string; newId: string }
+  | { type: 'tx/pay'; ids: string[]; paid: boolean; paidFrom: string | null }
   | { type: 'cat/add'; cat: Category }
   | { type: 'cat/update'; id: string; patch: Partial<Category> }
   | { type: 'cat/delete'; id: string }
@@ -48,6 +49,11 @@ export function reducer(s: AppState, a: Action): AppState {
       return { ...s, transactions: [a.tx, ...s.transactions] }
     case 'tx/addMany':
       return { ...s, transactions: [...a.txs, ...s.transactions] }
+    case 'tx/pay': {
+      // Pagar (ou desfazer o pagamento de) várias transações de uma vez, como uma fatura do cartão
+      const ids = new Set(a.ids)
+      return { ...s, transactions: s.transactions.map((t) => (ids.has(t.id) ? { ...t, paid: a.paid, paidFrom: a.paid ? a.paidFrom : null } : t)) }
+    }
     case 'tx/update': {
       const old = s.transactions.find((t) => t.id === a.id)
       if (!old) return s
@@ -156,7 +162,7 @@ export function reducer(s: AppState, a: Action): AppState {
       return {
         ...s,
         accounts: s.accounts.filter((x) => x.id !== a.id),
-        transactions: s.transactions.map((t) => (t.accountId === a.id ? { ...t, accountId: null } : t)),
+        transactions: s.transactions.map((t) => (t.accountId === a.id || t.paidFrom === a.id ? { ...t, accountId: t.accountId === a.id ? null : t.accountId, paidFrom: t.paidFrom === a.id ? null : t.paidFrom } : t)),
         recurring: s.recurring.map((r) => (r.accountId === a.id ? { ...r, accountId: null } : r)),
       }
 

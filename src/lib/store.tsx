@@ -21,6 +21,8 @@ interface Store {
   deleteTx: (id: string) => Transaction | undefined
   restoreTx: (tx: Transaction) => void
   duplicateTx: (id: string) => void
+  /** Marca várias transações como pagas (ou não). `paidFrom`: conta que pagou a fatura do cartão */
+  payTxs: (ids: string[], paid: boolean, paidFrom?: string | null) => void
   addCat: (cat: Partial<Category>) => string
   updateCat: (id: string, patch: Partial<Category>) => void
   deleteCat: (id: string) => void
@@ -101,6 +103,7 @@ export function StoreProvider({ initial, onboarding: startOnboarding = false, on
       },
       restoreTx: (tx) => dispatch({ type: 'tx/restore', tx }),
       duplicateTx: (id) => dispatch({ type: 'tx/duplicate', id, newId: uid() }),
+      payTxs: (ids, paid, paidFrom = null) => dispatch({ type: 'tx/pay', ids, paid, paidFrom }),
       addCat: (cat) => {
         const id = uid()
         dispatch({ type: 'cat/add', cat: { id, name: 'Nova categoria', emoji: '🏷️', color: 'default', type: 'expense', budget: 0, ...cat } })

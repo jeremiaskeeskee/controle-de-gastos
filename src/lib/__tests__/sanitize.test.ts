@@ -34,4 +34,24 @@ describe('sanitizeState', () => {
     expect(s.transactions[0].amount).toBe(50)
     expect(s.transactions[1]).toMatchObject({ amount: 0, method: 'Pix', type: 'expense' })
   })
+
+  it('completa as configurações novas e valida o cartão de crédito', () => {
+    const s = sanitizeState({
+      version: 1,
+      transactions: [{ id: 't', amount: 10, date: '2026-01-01', accountId: 'cc', paidFrom: 'a1' }],
+      accounts: [
+        { id: 'a1', name: 'Banco' },
+        { id: 'cc', name: 'Cartão', closingDay: 3, dueDay: 10 },
+        { id: 'meio', name: 'Só fechamento', closingDay: 40 },
+      ],
+      settings: { income: -3000, workHours: 'x' },
+    })!
+    expect(s.settings).toMatchObject({ income: 3000, workHours: 176, showWorkHours: true, reminders: false })
+    expect(s.accounts.map((a) => [a.id, a.closingDay, a.dueDay])).toEqual([
+      ['a1', null, null],
+      ['cc', 3, 10],
+      ['meio', null, null],
+    ])
+    expect(s.transactions[0].paidFrom).toBe('a1')
+  })
 })

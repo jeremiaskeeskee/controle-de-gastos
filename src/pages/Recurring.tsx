@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Pause, Play, Plus, Trash2 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
 import type { Recurring } from '../lib/types'
-import { currentMonth, money, monthLabel, monthOf } from '../lib/format'
+import { currentMonth, money, monthLabel, monthOf, today } from '../lib/format'
+import { subscriptions, workTime } from '../lib/insights'
 import { AccountSelect, AmountInput, CategorySelect, MethodSelect } from '../components/properties'
 import { Callout, InlineText, PageHeader, SectionTitle, Tag } from '../components/ui'
 import { cx } from '../lib/cx'
@@ -50,6 +51,8 @@ export function RecurringPage() {
           <Stat label="Entradas fixas por mês" value={money(monthlyIn)} tone="pos" />
           <Stat label="Sobra antes dos gastos variáveis" value={money(monthlyIn - monthlyOut)} tone={monthlyIn - monthlyOut >= 0 ? 'pos' : 'neg'} />
         </div>
+
+        <SubscriptionXRay />
 
         <section>
           <SectionTitle>Regras mensais</SectionTitle>
@@ -176,5 +179,70 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'po
       <div className="text-xs text-ink-2">{label}</div>
       <div className={cx('tnum mt-1 text-xl font-semibold tracking-tight', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg')}>{value}</div>
     </div>
+  )
+}
+
+/**
+ * Raio-X: tudo que é cobrado todo mês (contas fixas + cobranças repetidas encontradas nos lançamentos),
+ * com o custo por ano. Ver o valor anual é o que faz a gente rever uma assinatura.
+ */
+function SubscriptionXRay() {
+  const { state, catById } = useStore()
+  const ui = useUI()
+  const list = useMemo(() => subscriptions(state, today()), [state])
+  const [showAll, setShowAll] = useState(false)
+  if (list.length === 0) return null
+
+  const yearly = list.reduce((s, x) => s + x.yearly, 0)
+  const monthly = list.reduce((s, x) => s + x.monthly, 0)
+  const hours = workTime(yearly, state.settings)
+  const detected = list.filter((x) => x.source === 'detectada').length
+  const visible = showAll ? list : list.slice(0, 6)
+  const max = list[0].yearly
+
+  return (
+    <section>
+      <SectionTitle>Raio-X dos gastos de todo mês</SectionTitle>
+      <div className="rounded-lg border border-line p-4">
+        <p className="text-sm text-ink-2">Somando tudo que é cobrado todo mês, você gasta</p>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+          <span className="tnum text-[28px] font-bold tracking-tight">{money(yearly)}</span>
+          <span className="text-sm text-ink-2">por ano ({money(monthly)}/mês)</span>
+        </div>
+        {hours && <p className="mt-0.5 text-sm text-ink-2">≈ {hours} do seu trabalho por ano.</p>}
+        {detected > 0 && (
+          <p className="mt-2 text-xs text-ink-3">
+            🔎 {detected === 1 ? 'Encontramos 1 cobrança que se repete' : `Encontramos ${detected} cobranças que se repetem`} todo mês nos seus lançamentos e não está em Contas fixas.
+          </p>
+        )}
+
+        <ul className="mt-4 space-y-2.5">
+          {visible.map((x) => {
+            const c = x.categoryId ? catById.get(x.categoryId) : null
+            return (
+              <li key={x.key}>
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="w-5 text-center">{c?.emoji ?? '🔁'}</span>
+                  <button onClick={() => (x.categoryId ? ui.go('transactions', { category: x.categoryId }) : ui.go('transactions'))} className="min-w-0 flex-1 truncate text-left hover:underline">
+                    {x.name}
+                  </button>
+                  {x.source === 'detectada' && <Tag color="yellow">Detectada</Tag>}
+                  <span className="tnum hidden w-24 text-right text-xs text-ink-3 sm:block">{money(x.monthly)}/mês</span>
+                  <span className="tnum w-28 text-right font-medium">{money(x.yearly)}/ano</span>
+                </div>
+                <div className="mt-1 ml-7 h-1.5 overflow-hidden rounded-full bg-hover">
+                  <div className="h-full rounded-full" style={{ width: `${(x.yearly / max) * 100}%`, background: c ? `var(--tag-${c.color}-dot, var(--accent))` : 'var(--accent)' }} />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+        {list.length > 6 && (
+          <button onClick={() => setShowAll((v) => !v)} className="mt-3 text-xs text-ink-2 hover:text-ink">
+            {showAll ? 'Mostrar menos' : `Mostrar todas (${list.length})`}
+          </button>
+        )}
+      </div>
+    </section>
   )
 }

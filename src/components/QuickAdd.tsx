@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { Zap } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { METHODS, type Method, type TxType } from '../lib/types'
 import type { QuickPreset } from '../lib/ui-context'
 import { currentMonth, dayLabel, money, monthLabel, monthOf, parseMoney, pct, today, uid } from '../lib/format'
 import { splitInstallments } from '../lib/recurring'
+import { invoiceFor, isCard } from '../lib/cards'
+import { workTime } from '../lib/insights'
+import { fillDefaults, parseQuick } from '../lib/quickParse'
 import { Modal, Tag } from './ui'
 import { cx, dotColor } from '../lib/cx'
 import { useFeedback } from './feedback'
@@ -30,6 +34,41 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
   const [account, setAccount] = useState<string | null>(preset?.accountId ?? state.accounts[0]?.id ?? null)
   const [repeat, setRepeat] = useState<Repeat>(preset?.repeat ?? 'none')
   const [count, setCount] = useState(3)
+  const [phrase, setPhrase] = useState('')
+  const card = state.accounts.find((a) => a.id === account)
+  const onCard = isCard(card)
+  const invoice = onCard && type === 'expense' ? invoiceFor(card, date) : null
+
+  // Escrever uma frase preenche o formulário inteiro
+  const fromPhrase = (text: string) => {
+    setPhrase(text)
+    if (!text.trim()) return
+    const ctx = { categories: state.categories, accounts: state.accounts, history: state.transactions, today: today() }
+    const p = fillDefaults(parseQuick(text, ctx), ctx)
+    setType(p.type)
+    setAmount(p.amount ? String(p.amount).replace('.', ',') : '')
+    setDesc(p.description)
+    setDate(p.date)
+    setCat(p.categoryId)
+    setMethod(p.method)
+    setAccount(p.accountId)
+    if (p.installments) {
+      setRepeat('installments')
+      setCount(p.installments)
+    } else if (repeat === 'installments') setRepeat('none')
+  }
+
+  // Cartão de crédito como conta ⇄ forma de pagamento "Cartão de crédito"
+  const pickAccount = (id: string | null) => {
+    setAccount(id)
+    if (isCard(state.accounts.find((a) => a.id === id))) setMethod('Cartão de crédito')
+  }
+  const pickMethod = (m: Method) => {
+    setMethod(m)
+    const firstCard = state.accounts.find(isCard)
+    if (m === 'Cartão de crédito' && firstCard && !onCard) setAccount(firstCard.id)
+    if (m !== 'Cartão de crédito' && onCard) setAccount(state.accounts.find((a) => !isCard(a))?.id ?? null)
+  }
   const cats = state.categories.filter((c) => c.type === type)
   const value = parseMoney(amount)
   const valid = value > 0
@@ -47,10 +86,10 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
         { type, categoryId: cat, method, notes: '', createdAt: Date.now(), accountId: account },
         { description, total: value, count, firstDate: date, todayISO: today(), group: uid(), makeId: uid },
       )
-      addTxs(txs)
+      addTxs(onCard ? txs.map((t) => ({ ...t, paid: false })) : txs)
       toast(`${count} parcelas de ${money(txs[txs.length - 1].amount)} lançadas.`, { tone: 'success' })
     } else {
-      addTx({ description, amount: value, type, date, categoryId: cat, method, accountId: account, paid: date <= today() })
+      addTx({ description, amount: value, type, date, categoryId: cat, method, accountId: account, paid: date <= today() && !onCard })
     }
     onClose()
   }
@@ -82,6 +121,17 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
       </div>
 
       <div className="max-h-[calc(100dvh-180px)] overflow-y-auto px-5 pt-4">
+        <label className="mb-3 flex items-center gap-2 rounded-md border border-dashed border-line-2 px-2.5 py-1.5 focus-within:border-accent">
+          <Zap size={14} className="shrink-0 text-accent" aria-hidden />
+          <input
+            value={phrase}
+            onChange={(e) => fromPhrase(e.target.value)}
+            placeholder="Atalho: escreva “mercado 45 pix ontem” e o resto se preenche"
+            className="ghost-input min-w-0 flex-1 text-sm"
+            aria-label="Preencher escrevendo uma frase"
+            autoComplete="off"
+          />
+        </label>
         <div className="flex items-baseline gap-2">
           <span className="text-2xl font-semibold text-ink-3">R$</span>
           <input
@@ -97,6 +147,11 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
         {repeat === 'installments' && valid && (
           <p className="anim-fade -mt-1 text-sm text-ink-2">
             Total da compra · <span className="tnum font-medium text-ink">{count}x de {money(perMonth)}</span>
+          </p>
+        )}
+        {type === 'expense' && valid && workTime(perMonth, state.settings) && (
+          <p className="text-xs text-ink-3">
+            ≈ {workTime(perMonth, state.settings)} do seu trabalho{repeat === 'installments' ? ' por parcela' : ''}
           </p>
         )}
         <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Descrição (ex.: Almoço, Uber, Salário…)" className="ghost-input mt-1 text-[17px]" aria-label="Descrição" />
@@ -164,7 +219,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
           </label>
           <label className="block min-w-0">
             <span className="mb-1 block text-xs font-medium text-ink-3">Pagamento</span>
-            <select value={method} onChange={(e) => setMethod(e.target.value as Method)} className={field}>
+            <select value={method} onChange={(e) => pickMethod(e.target.value as Method)} className={field}>
               {METHODS.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -174,7 +229,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
           </label>
           <label className="col-span-2 block min-w-0 sm:col-span-1">
             <span className="mb-1 block text-xs font-medium text-ink-3">Conta</span>
-            <select value={account ?? ''} onChange={(e) => setAccount(e.target.value || null)} className={field}>
+            <select value={account ?? ''} onChange={(e) => pickAccount(e.target.value || null)} className={field}>
               {state.accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.emoji} {a.name}
@@ -184,6 +239,11 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
             </select>
           </label>
         </div>
+        {invoice && (
+          <p className="anim-fade mt-2 text-xs text-ink-2">
+            💳 Entra na fatura que fecha em {dayLabel(invoice.closeDate)} e vence em {dayLabel(invoice.dueDate)}.
+          </p>
+        )}
       </div>
 
       <div className="mt-5 flex items-center justify-between border-t border-line px-4 py-3">

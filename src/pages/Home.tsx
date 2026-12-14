@@ -2,11 +2,14 @@ import { useMemo, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus, Wallet, Clock } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
-import { greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../lib/format'
+import { currentMonth, greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../lib/format'
 import { byCategory, inMonth, totals } from '../lib/selectors'
 import { Callout, PageHeader, Progress, SectionTitle, Tag } from '../components/ui'
 import { cx } from '../lib/cx'
 import { CategoryDonut } from '../components/CategoryDonut'
+import { QuickPhrase } from '../components/QuickPhrase'
+import { SpendToday } from '../components/SpendToday'
+import { Bills } from '../components/Bills'
 
 
 export function Home() {
@@ -36,6 +39,13 @@ export function Home() {
       />
 
       <div className="@container mx-auto mt-8 w-full max-w-[1100px] space-y-10 px-5 sm:px-10 xl:px-24">
+        {/* O dia de hoje: contas a vencer, lançar rápido e quanto ainda dá para gastar */}
+        <div className="anim-rise space-y-3">
+          <Bills />
+          <QuickPhrase />
+          {month === currentMonth() && <SpendToday />}
+        </div>
+
         {/* Números principais */}
         <div className="anim-rise grid grid-cols-2 gap-3 @3xl:grid-cols-4" style={{ animationDelay: '60ms' }}>
           <Stat icon={<Wallet size={15} />} label="Saldo do mês" value={money(t.balance)} tone={t.balance >= 0 ? 'pos' : 'neg'} hint={t.income ? `${pct(t.balance, t.income)}% da renda guardada` : undefined} />

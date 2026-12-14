@@ -1,5 +1,6 @@
 import type { AppState, Recurring, Transaction } from './types'
 import { daysInMonth, monthOf, shiftMonth } from './format'
+import { isCard } from './cards'
 
 /** Data da regra num mês (dia 31 vira o último dia de meses curtos) */
 export const recurringDate = (r: Pick<Recurring, 'day'>, month: string) => `${month}-${String(Math.min(r.day, daysInMonth(month))).padStart(2, '0')}`
@@ -11,6 +12,8 @@ export const recurringDate = (r: Pick<Recurring, 'day'>, month: string) => `${mo
 export function materializeRecurring(state: AppState, untilMonth: string, todayISO: string, makeId: () => string): AppState {
   const existing = new Set(state.transactions.filter((t) => t.recurringId).map((t) => `${t.recurringId}|${monthOf(t.date)}`))
   const created: Transaction[] = []
+  // Compras no cartão de crédito só ficam pagas quando a fatura é paga
+  const cards = new Set(state.accounts.filter(isCard).map((a) => a.id))
 
   for (const r of state.recurring) {
     if (!r.active) continue
@@ -26,7 +29,7 @@ export function materializeRecurring(state: AppState, untilMonth: string, todayI
         categoryId: r.categoryId,
         date,
         method: r.method,
-        paid: date <= todayISO,
+        paid: date <= todayISO && !(r.accountId && cards.has(r.accountId)),
         notes: '',
         createdAt: Date.now(),
         accountId: r.accountId,

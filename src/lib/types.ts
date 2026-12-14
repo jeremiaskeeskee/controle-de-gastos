@@ -69,6 +69,8 @@ export interface Transaction {
   recurringId?: string | null
   /** Parcela de uma compra parcelada */
   installment?: Installment | null
+  /** Compra no cartão de crédito já paga: conta de onde saiu o dinheiro da fatura */
+  paidFrom?: string | null
 }
 
 export interface Installment {
@@ -104,6 +106,9 @@ export interface Account {
   color: TagColor
   /** Saldo inicial, antes das transações registradas */
   initial: number
+  /** Preenchidos quando a conta é um cartão de crédito: dia em que a fatura fecha e dia em que vence */
+  closingDay?: number | null
+  dueDay?: number | null
 }
 
 export interface Goal {
@@ -124,6 +129,14 @@ export interface Settings {
   sidebarOpen: boolean
   /** true enquanto o usuário está explorando os dados de exemplo */
   demo: boolean
+  /** Renda líquida mensal (0 = não informada). Usada em "quanto posso gastar" e no preço em horas */
+  income: number
+  /** Horas trabalhadas por mês */
+  workHours: number
+  /** Mostrar o preço das despesas em horas de trabalho */
+  showWorkHours: boolean
+  /** Avisar sobre contas que vencem (notificação do navegador) */
+  reminders: boolean
 }
 
 export interface AppState {

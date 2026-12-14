@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { MoreHorizontal, Palette, Plus, Trash2, PiggyBank, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { MoreHorizontal, Palette, Plus, Trash2, PiggyBank, ArrowDownLeft, ArrowUpRight, Sparkles, ChevronDown } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { Goal } from '../lib/types'
-import { dayLabel, money, parseMoney, pct, relativeDay, today } from '../lib/format'
+import { dayLabel, money, monthLabel, parseMoney, pct, relativeDay, shiftMonth, currentMonth, today } from '../lib/format'
+import { categoryMonthlyAverage, goalMonthlyPace, monthsToGoal } from '../lib/insights'
 import { AmountInput } from '../components/properties'
 import { useFeedback } from '../components/feedback'
 import { cx, openPicker } from '../lib/cx'
@@ -65,14 +66,14 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
         <EmojiButton value={g.emoji} onChange={(e) => updateGoal(g.id, { emoji: e })} size="lg" />
         <div className="flex items-center gap-1">
           {done && <Tag color="green">Concluída 🎉</Tag>}
-          <button ref={setAnchor} onClick={() => setMenu(menu === 'none' ? 'main' : 'none')} className="rounded p-1 text-ink-3 opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-ink focus:opacity-100" aria-label="Opções">
+          <button ref={setAnchor} onClick={() => setMenu(menu === 'none' ? 'main' : 'none')} className="rounded p-1 text-ink-3 hover:bg-hover hover:text-ink focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" aria-label="Opções da meta">
             <MoreHorizontal size={16} />
           </button>
         </div>
       </div>
       <InlineText value={g.name} onCommit={(v) => updateGoal(g.id, { name: v || 'Sem nome' })} className="mt-2 text-[17px] font-semibold" />
 
-      <div className="mt-4 flex items-baseline justify-between">
+      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="tnum text-xl font-semibold tracking-tight">{money(g.saved)}</span>
         <span className="flex items-center gap-1 text-sm text-ink-3">
           de
@@ -88,6 +89,8 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
         <span>{p}%</span>
         {!done && monthsLeft && daysLeft! > 0 && <span>≈ {money((g.target - g.saved) / monthsLeft)}/mês</span>}
       </div>
+
+      {!done && <WhatIf goal={g} />}
 
       {/* Histórico de movimentações da meta */}
       <div className="mt-4 mb-3">
@@ -117,7 +120,7 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
                       const removed = deleteTx(t.id)
                       if (removed) toast(`Registro removido. ${money(removed.amount)} ${save ? 'saiu da' : 'voltou para a'} meta.`, { undo: () => restoreTx(removed) })
                     }}
-                    className="rounded p-0.5 text-ink-3 opacity-0 group-hover/h:opacity-100 hover:text-neg"
+                    className="rounded p-0.5 text-ink-3 hover:text-neg [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/h:opacity-100"
                     aria-label="Desfazer registro"
                     title="Desfazer"
                   >
@@ -193,6 +196,105 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
           />
         )}
       </Popover>
+    </div>
+  )
+}
+
+/** Quando a meta chega: "em 9 meses (setembro de 2027)" */
+const arrival = (months: number | null) => (months === null ? 'não chega nesse ritmo' : months === 0 ? 'já chegou' : `em ${months} ${months === 1 ? 'mês' : 'meses'} (${monthLabel(shiftMonth(currentMonth(), months)).toLowerCase()})`)
+
+/**
+ * Simulador "e se…": e se eu cortar parte de um gasto e guardar a diferença nesta meta?
+ * Compara o ritmo atual com o ritmo novo, em meses.
+ */
+function WhatIf({ goal }: { goal: Goal }) {
+  const { state } = useStore()
+  const [open, setOpen] = useState(false)
+  const todayISO = today()
+  const pace = useMemo(() => goalMonthlyPace(state.transactions, goal.id, todayISO), [state.transactions, goal.id, todayISO])
+  // Categorias de despesa com gasto nos últimos meses, da maior para a menor
+  const options = useMemo(
+    () =>
+      state.categories
+        .filter((c) => c.type === 'expense' && c.id !== 'c-metas')
+        .map((c) => ({ c, avg: categoryMonthlyAverage(state.transactions, c.id, todayISO, 3, true) }))
+        .filter((x) => x.avg > 0)
+        .sort((a, b) => b.avg - a.avg),
+    [state.categories, state.transactions, todayISO],
+  )
+  const [catId, setCatId] = useState<string>('')
+  const [cut, setCut] = useState(30)
+  const [base, setBase] = useState('')
+
+  const chosen = options.find((o) => o.c.id === catId) ?? options[0]
+  const remaining = Math.max(0, goal.target - goal.saved)
+  const current = base ? parseMoney(base) : pace
+  const extra = chosen ? Math.round(chosen.avg * cut) / 100 : 0
+  const now = monthsToGoal(remaining, current)
+  const after = monthsToGoal(remaining, current + extra)
+  const gain = now !== null && after !== null ? now - after : null
+
+  return (
+    <div className="mt-3 rounded-md border border-line">
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left text-xs font-medium text-ink-2 hover:text-ink" aria-expanded={open}>
+        <Sparkles size={13} className="text-accent" /> E se eu cortar um gasto?
+        <ChevronDown size={13} className={cx('ml-auto transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="anim-fade space-y-2.5 border-t border-line px-2.5 pt-2 pb-3 text-xs">
+          {options.length === 0 ? (
+            <p className="text-ink-3">Lance alguns gastos para simular (usamos a média dos últimos 3 meses).</p>
+          ) : (
+            <>
+              <label className="block">
+                <span className="text-ink-3">Cortar em</span>
+                <select value={chosen?.c.id} onChange={(e) => setCatId(e.target.value)} className="mt-0.5 block w-full rounded border border-line-2 bg-pop px-1.5 py-1 text-sm">
+                  {options.map(({ c, avg }) => (
+                    <option key={c.id} value={c.id}>
+                      {c.emoji} {c.name} · média {money(avg)}/mês
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-ink-3">Quanto cortar: </span>
+                <span className="tnum font-medium text-ink">
+                  {cut}% = {money(extra)}/mês
+                </span>
+                <input type="range" min={10} max={100} step={10} value={cut} onChange={(e) => setCut(Number(e.target.value))} className="mt-1 w-full accent-[var(--accent)]" aria-label="Porcentagem do corte" />
+              </label>
+              <label className="block">
+                <span className="text-ink-3">Quanto já guarda por mês</span>
+                <input inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} placeholder={money(pace)} className="ghost-input tnum mt-0.5 block w-full rounded border border-line-2 px-1.5 py-1" aria-label="Quanto já guarda por mês" />
+              </label>
+
+              <div className="space-y-2 rounded bg-hover p-2">
+                <div>
+                  <div className="text-ink-3">Hoje, guardando {money(current)}/mês</div>
+                  <div>{arrival(now)}</div>
+                </div>
+                <div>
+                  <div className="text-ink-3">Com o corte, {money(current + extra)}/mês</div>
+                  <div className="font-medium text-pos">{arrival(after)}</div>
+                </div>
+              </div>
+              {gain !== null && gain > 0 && (
+                <p className="text-sm">
+                  ✨ Você chega <strong>{gain} {gain === 1 ? 'mês' : 'meses'} antes</strong>
+                  {chosen && (
+                    <>
+                      {' '}
+                      cortando {cut}% de {chosen.c.name.toLowerCase()}.
+                    </>
+                  )}
+                </p>
+              )}
+              {now === null && after !== null && <p className="text-sm">✨ Com esse corte a meta sai do papel: {arrival(after)}.</p>}
+              {goal.deadline && after !== null && shiftMonth(currentMonth(), after) > goal.deadline.slice(0, 7) && <p className="text-ink-3">Ainda passa do prazo ({dayLabel(goal.deadline)}). Tente cortar mais ou guardar um pouco a mais.</p>}
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }

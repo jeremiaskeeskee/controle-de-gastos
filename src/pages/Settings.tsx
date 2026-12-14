@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useState, useRef, type ReactNode } from 'react'
 import { Download, FileSpreadsheet, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useAuth } from '../lib/auth'
@@ -6,6 +6,11 @@ import { sanitizeState } from '../lib/sanitize'
 import { useFeedback } from '../components/feedback'
 import { emptyState, sampleState } from '../lib/seed'
 import { InlineText, PageHeader, SectionTitle, Callout } from '../components/ui'
+import { AmountInput } from '../components/properties'
+import { hourValue } from '../lib/insights'
+import { money } from '../lib/format'
+import { askNotificationPermission, notificationsSupported } from '../lib/notify'
+import { cx } from '../lib/cx'
 
 const download = (name: string, content: string, type: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }))
@@ -16,7 +21,15 @@ const download = (name: string, content: string, type: string) => {
   URL.revokeObjectURL(url)
 }
 
-function Row({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
+function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx('relative h-6 w-10 shrink-0 rounded-full transition', on ? 'bg-accent' : 'bg-line-2')}>
+      <span className={cx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', on ? 'left-[18px]' : 'left-0.5')} />
+    </button>
+  )
+}
+
+function Row({ title, desc, children }: { title: string; desc: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3.5">
       <div>
@@ -33,6 +46,16 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const { confirm, toast } = useFeedback()
   const { user } = useAuth()
+  const [permission, setPermission] = useState(() => (notificationsSupported() ? Notification.permission : 'unsupported'))
+  const perHour = hourValue(state.settings)
+
+  const toggleReminders = async (on: boolean) => {
+    if (!on) return setSettings({ reminders: false })
+    const ok = await askNotificationPermission()
+    setPermission(notificationsSupported() ? Notification.permission : 'unsupported')
+    setSettings({ reminders: true })
+    toast(ok ? 'Pronto! Você vai ser avisado das contas que vencem hoje e amanhã.' : 'O navegador bloqueou as notificações. Os avisos continuam aparecendo na Visão geral.')
+  }
 
   const exportJSON = () => download(`caderno-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json')
 
@@ -100,6 +123,54 @@ export function SettingsPage() {
             <div className="w-56 rounded-md border border-line-2 px-2 py-1.5 text-sm">
               <InlineText value={state.settings.name} onCommit={(v) => setSettings({ name: v.trim() })} placeholder="Como quer ser chamado?" />
             </div>
+          </Row>
+        </section>
+
+        <section>
+          <SectionTitle>Renda e trabalho</SectionTitle>
+          <Row title="Renda mensal" desc="O que cai na sua conta por mês, já com descontos. Usada no “quanto posso gastar hoje”.">
+            <div className="w-40 rounded-md border border-line-2">
+              <AmountInput value={state.settings.income} type="expense" onCommit={(n) => setSettings({ income: n })} />
+            </div>
+          </Row>
+          <Row title="Horas trabalhadas por mês" desc="Em média 176 (8 horas × 22 dias). Serve para calcular quanto vale sua hora.">
+            <input
+              type="number"
+              min={1}
+              max={744}
+              inputMode="numeric"
+              key={state.settings.workHours}
+              defaultValue={state.settings.workHours}
+              onBlur={(e) => {
+                const n = Math.round(Number(e.target.value))
+                if (n >= 1 && n <= 744) setSettings({ workHours: n })
+                else e.target.value = String(state.settings.workHours)
+              }}
+              className="ghost-input tnum w-24 rounded-md border border-line-2 px-2 py-1.5 text-right text-sm"
+              aria-label="Horas trabalhadas por mês"
+            />
+          </Row>
+          <Row
+            title="Mostrar o preço em horas de trabalho"
+            desc={perHour ? <>Sua hora vale cerca de {money(perHour)}. Ex.: um gasto de R$ 100 custa {(100 / perHour).toFixed(1).replace('.', ',')} horas do seu trabalho.</> : 'Informe a renda para ver quantas horas de trabalho cada gasto custa.'}
+          >
+            <Switch on={state.settings.showWorkHours} onChange={(v) => setSettings({ showWorkHours: v })} label="Mostrar o preço em horas de trabalho" />
+          </Row>
+        </section>
+
+        <section>
+          <SectionTitle>Lembretes</SectionTitle>
+          <Row
+            title="Avisar quando uma conta vencer"
+            desc={
+              permission === 'unsupported'
+                ? 'Este navegador não tem notificações. Os avisos aparecem na Visão geral.'
+                : permission === 'denied'
+                  ? 'As notificações estão bloqueadas no navegador. Libere nas configurações do site para receber avisos.'
+                  : 'Notificação no dia do vencimento e na véspera, enquanto o Caderno estiver aberto (dica: instale o app na tela inicial).'
+            }
+          >
+            <Switch on={state.settings.reminders && permission === 'granted'} onChange={toggleReminders} label="Avisar quando uma conta vencer" />
           </Row>
         </section>
 

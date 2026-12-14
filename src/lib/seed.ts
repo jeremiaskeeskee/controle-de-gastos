@@ -1,6 +1,7 @@
 import type { Account, AppState, Category, Goal, Method, Recurring, Settings, Transaction } from './types'
 import { currentMonth, daysInMonth, shiftMonth, today, uid } from './format'
 import { materializeRecurring, splitInstallments } from './recurring'
+import { invoiceFor } from './cards'
 
 export const defaultCategories = (): Category[] => [
   { id: 'c-moradia', name: 'Moradia', emoji: '🏠', color: 'brown', type: 'expense', budget: 1800 },
@@ -22,7 +23,7 @@ export const defaultAccounts = (): Account[] => [
   { id: 'a-carteira', name: 'Carteira', emoji: '👛', color: 'yellow', initial: 0 },
 ]
 
-export const defaultSettings = (): Settings => ({ theme: 'system', name: '', sidebarOpen: true, demo: false })
+export const defaultSettings = (): Settings => ({ theme: 'system', name: '', sidebarOpen: true, demo: false, income: 0, workHours: 176, showWorkHours: true, reminders: false })
 
 /** Gerador pseudo-aleatório determinístico para os dados de exemplo */
 const rng = (seed: number) => () => {
@@ -60,13 +61,16 @@ const variable: Template[] = [
   { d: 'Presente', c: 'c-outros', min: 60, max: 160, m: 'Pix', per: 0.5 },
 ]
 
+/** Conta de cada forma de pagamento nos dados de exemplo */
+const accountFor = (m: Method) => (m === 'Dinheiro' ? 'a-carteira' : m === 'Cartão de crédito' ? 'a-cartao' : 'a-principal')
+
 export const sampleTransactions = (): Transaction[] => {
   const rand = rng(42)
   const now = today()
   const cur = currentMonth()
   const list: Transaction[] = []
   const push = (t: Omit<Transaction, 'id' | 'createdAt' | 'notes'> & { notes?: string }) =>
-    list.push({ id: uid(), createdAt: Date.now() - list.length, notes: '', accountId: t.method === 'Dinheiro' ? 'a-carteira' : 'a-principal', ...t })
+    list.push({ id: uid(), createdAt: Date.now() - list.length, notes: '', accountId: accountFor(t.method), ...t })
 
   for (let back = 3; back >= 0; back--) {
     const month = shiftMonth(cur, -back)
@@ -112,7 +116,7 @@ const sampleRecurring = (): Recurring[] =>
     type: f.type ?? 'expense',
     categoryId: f.c,
     method: f.m,
-    accountId: 'a-principal',
+    accountId: accountFor(f.m),
     day: f.day,
     start: shiftMonth(currentMonth(), -3),
     end: null,
@@ -130,16 +134,27 @@ export const sampleState = (): AppState => {
     accounts: [
       { id: 'a-principal', name: 'Conta principal', emoji: '🏦', color: 'blue', initial: 3200 },
       { id: 'a-carteira', name: 'Carteira', emoji: '👛', color: 'yellow', initial: 900 },
+      { id: 'a-cartao', name: 'Cartão de crédito', emoji: '💳', color: 'purple', initial: 0, closingDay: 3, dueDay: 10 },
     ],
-    settings: { ...defaultSettings(), demo: true },
+    settings: { ...defaultSettings(), demo: true, income: 6200 },
   }
   // Uma compra parcelada de exemplo
   const fone = splitInstallments(
-    { type: 'expense', categoryId: 'c-lazer', method: 'Cartão de crédito', notes: '', createdAt: Date.now(), accountId: 'a-principal' },
+    { type: 'expense', categoryId: 'c-lazer', method: 'Cartão de crédito', notes: '', createdAt: Date.now(), accountId: 'a-cartao' },
     { description: 'Fone de ouvido', total: 899.7, count: 3, firstDate: `${shiftMonth(currentMonth(), -1)}-14`, todayISO: today(), group: uid(), makeId: uid },
   )
   const withInstallments = { ...base, transactions: [...fone, ...base.transactions] }
-  return materializeRecurring(withInstallments, currentMonth(), today(), uid)
+  const full = materializeRecurring(withInstallments, currentMonth(), today(), uid)
+  // Faturas do cartão que já venceram estão pagas (pela conta principal); as outras ainda estão em aberto
+  const card = { closingDay: 3, dueDay: 10 }
+  return {
+    ...full,
+    transactions: full.transactions.map((t) => {
+      if (t.accountId !== 'a-cartao') return t
+      const due = invoiceFor(card, t.date).dueDate < today()
+      return { ...t, paid: due, paidFrom: due ? 'a-principal' : null }
+    }),
+  }
 }
 
 export const emptyState = (keep?: Settings): AppState => ({

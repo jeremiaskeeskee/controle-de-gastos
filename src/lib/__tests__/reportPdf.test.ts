@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReportPdf } from './reportPdf'
+import { buildReportPdf } from '../reportPdf'
 
 const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const data = {

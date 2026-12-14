@@ -43,3 +43,14 @@ self.addEventListener('fetch', (e) => {
     ),
   )
 })
+
+// Toque na notificação de conta a vencer: abre (ou traz para frente) o Caderno
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const open = wins.find((w) => new URL(w.url).origin === location.origin)
+      return open ? open.focus() : self.clients.openWindow('./')
+    }),
+  )
+})

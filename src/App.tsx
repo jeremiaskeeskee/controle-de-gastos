@@ -45,18 +45,18 @@ const PAGE_IDS = Object.keys(TITLES) as PageId[]
 /** Páginas que dependem do mês selecionado no topo */
 const MONTHLY: PageId[] = ['home', 'transactions', 'budgets']
 
-const readHash = (): { page: PageId; category: string | null } => {
+const readHash = (): { page: PageId; category: string | null; account: string | null } => {
   const [p, q] = location.hash.replace('#/', '').split('?')
   const page = PAGE_IDS.includes(p as PageId) ? (p as PageId) : 'home'
-  const category = new URLSearchParams(q).get('categoria')
-  return { page, category }
+  const params = new URLSearchParams(q)
+  return { page, category: params.get('categoria'), account: params.get('conta') }
 }
 
 function Shell() {
   const { state, setSettings, catById, onboarding } = useStore()
   const { guest } = useAuth()
   const demoMode = guest || !supabase
-  const [{ page, category }, setRoute] = useState(readHash)
+  const [{ page, category, account }, setRoute] = useState(readHash)
   const [month, setMonth] = useState(currentMonth())
   const [peek, setPeek] = useState<string | null>(null)
   const [quick, setQuick] = useState<{ open: boolean; preset?: QuickPreset }>({ open: false })
@@ -68,14 +68,21 @@ function Shell() {
   const setSidebar = useCallback((open: boolean) => (isMobile ? setMobileNav(open) : setSettings({ sidebarOpen: open })), [isMobile, setSettings])
 
   useEffect(() => {
-    const onHash = () => setRoute(readHash())
+    const onHash = () => {
+      setRoute(readHash())
+      setPeek(null)
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  const go = useCallback((p: PageId, opts?: { category?: string | null }) => {
-    const cat = opts?.category ?? null
-    location.hash = `/${p}${cat ? `?categoria=${cat}` : ''}`
+  const go = useCallback((p: PageId, opts?: { category?: string | null; account?: string | null }) => {
+    const params = new URLSearchParams()
+    if (opts?.category) params.set('categoria', opts.category)
+    if (opts?.account) params.set('conta', opts.account)
+    const q = params.toString()
+    location.hash = `/${p}${q ? `?${q}` : ''}`
+    setPeek(null)
     document.querySelector('main')?.scrollTo({ top: 0 })
   }, [])
 
@@ -87,10 +94,11 @@ function Shell() {
       setMonth,
       categoryFilter: category,
       setCategoryFilter: (id) => go('transactions', { category: id }),
+      accountFilter: account,
       openTx: setPeek,
       quickAdd: (preset) => setQuick({ open: true, preset }),
     }),
-    [page, go, month, category],
+    [page, go, month, category, account],
   )
 
   // Atalhos de teclado

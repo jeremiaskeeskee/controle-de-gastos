@@ -70,12 +70,17 @@ export function Popover({
       if (ref.current?.contains(t) || anchor?.contains(t)) return
       onClose()
     }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Esc fecha só o menu, não o painel ou a janela que está por trás dele
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      onClose()
+    }
     document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     return () => {
       document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [open, onClose, anchor])
 

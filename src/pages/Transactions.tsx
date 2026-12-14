@@ -24,6 +24,7 @@ export function Transactions() {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'date', dir: -1 })
   const [focusId, setFocusId] = useState<string | null>(null)
   const cat = ui.categoryFilter ? catById.get(ui.categoryFilter) : null
+  const acc = ui.accountFilter ? state.accounts.find((a) => a.id === ui.accountFilter) : null
 
   const changeView = (v: View) => {
     setView(v)
@@ -33,6 +34,7 @@ export function Transactions() {
   const rows = useMemo(() => {
     let r = inMonth(state.transactions, ui.month)
     if (ui.categoryFilter) r = r.filter((t) => t.categoryId === ui.categoryFilter)
+    if (ui.accountFilter) r = r.filter((t) => t.accountId === ui.accountFilter)
     if (typeFilter !== 'all') r = r.filter((t) => t.type === typeFilter)
     if (q.trim()) {
       const s = q.trim().toLowerCase()
@@ -43,7 +45,7 @@ export function Transactions() {
       const v = key === 'amount' ? a.amount - b.amount : key === 'description' ? a.description.localeCompare(b.description) : a.date.localeCompare(b.date) || a.createdAt - b.createdAt
       return v * dir
     })
-  }, [state.transactions, ui.month, ui.categoryFilter, typeFilter, q, sort, catById])
+  }, [state.transactions, ui.month, ui.categoryFilter, ui.accountFilter, typeFilter, q, sort, catById])
 
   const t = totals(rows)
   // No celular a tabela larga vira uma lista de cartões
@@ -51,7 +53,7 @@ export function Transactions() {
 
   const newRow = (extra?: Partial<Transaction>) => {
     const date = ui.month === currentMonth() ? today() : `${ui.month}-01`
-    const id = addTx({ date, categoryId: ui.categoryFilter, type: cat?.type ?? 'expense', ...extra })
+    const id = addTx({ date, categoryId: ui.categoryFilter, ...(ui.accountFilter ? { accountId: ui.accountFilter } : {}), type: cat?.type ?? 'expense', ...extra })
     setFocusId(id)
     return id
   }
@@ -59,9 +61,15 @@ export function Transactions() {
   return (
     <>
       <PageHeader
-        icon={cat ? cat.emoji : '🧾'}
-        title={cat ? cat.name : 'Transações'}
-        description={cat ? `Todas as movimentações de ${cat.name.toLowerCase()} em ${monthLabel(ui.month).toLowerCase()}.` : 'Seu banco de dados de gastos e receitas. Clique em qualquer célula para editar.'}
+        icon={cat ? cat.emoji : acc ? acc.emoji : '🧾'}
+        title={cat ? cat.name : acc ? acc.name : 'Transações'}
+        description={
+          cat
+            ? `Todas as movimentações de ${cat.name.toLowerCase()} em ${monthLabel(ui.month).toLowerCase()}.`
+            : acc
+              ? `Entradas e saídas da conta ${acc.name} em ${monthLabel(ui.month).toLowerCase()}.`
+              : 'Seu banco de dados de gastos e receitas. Clique em qualquer célula para editar.'
+        }
       />
 
       <div className="mx-auto mt-6 w-full max-w-[1100px] px-5 sm:px-10 xl:px-24">
@@ -102,25 +110,35 @@ export function Transactions() {
                 />
               )}
             </div>
-            <button onClick={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, type: cat?.type })} className="flex h-7 items-center gap-1 rounded-md bg-accent pr-2.5 pl-2 text-sm font-medium text-white hover:brightness-110">
+            <button onClick={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, accountId: ui.accountFilter ?? undefined, type: cat?.type })} className="flex h-7 items-center gap-1 rounded-md bg-accent pr-2.5 pl-2 text-sm font-medium text-white hover:brightness-110">
               <Plus size={15} strokeWidth={2.5} /> Nova
             </button>
           </div>
         </div>
 
-        {cat && (
-          <div className="mt-2 flex items-center gap-2 text-sm">
-            <span className="flex items-center gap-1 rounded-full border border-accent/40 bg-accent-soft py-0.5 pr-1 pl-2.5 text-accent">
-              Categoria: {cat.name}
-              <button onClick={() => ui.go('transactions', { category: null })} className="rounded-full p-0.5 hover:bg-accent/20" aria-label="Remover filtro">
-                <X size={12} />
-              </button>
-            </span>
+        {(cat || acc) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            {cat && (
+              <span className="flex items-center gap-1 rounded-full border border-accent/40 bg-accent-soft py-0.5 pr-1 pl-2.5 text-accent">
+                Categoria: {cat.name}
+                <button onClick={() => ui.go('transactions', { account: ui.accountFilter })} className="rounded-full p-0.5 hover:bg-accent/20" aria-label="Remover filtro de categoria">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+            {acc && (
+              <span className="flex items-center gap-1 rounded-full border border-accent/40 bg-accent-soft py-0.5 pr-1 pl-2.5 text-accent">
+                Conta: {acc.emoji} {acc.name}
+                <button onClick={() => ui.go('transactions', { category: ui.categoryFilter })} className="rounded-full p-0.5 hover:bg-accent/20" aria-label="Remover filtro de conta">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
           </div>
         )}
 
         <div className="mt-2">
-          {view === 'table' && isPhone && <MobileList rows={rows} onNew={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, type: cat?.type })} />}
+          {view === 'table' && isPhone && <MobileList rows={rows} onNew={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, accountId: ui.accountFilter ?? undefined, type: cat?.type })} />}
           {view === 'table' && !isPhone && <TableView rows={rows} sort={sort} setSort={setSort} focusId={focusId} onNew={() => newRow()} />}
           {view === 'board' && <BoardView rows={rows} onNew={(categoryId) => newRow({ categoryId })} />}
           {view === 'calendar' && <CalendarView rows={rows} />}

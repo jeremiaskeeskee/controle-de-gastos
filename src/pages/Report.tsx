@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ChevronLeft, ChevronRight, Printer } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useReducedMotion } from '../lib/hooks'
 import { useUI } from '../lib/ui-context'
@@ -8,6 +8,7 @@ import { money, monthLabel, monthShort, pct } from '../lib/format'
 import { byCategory, totals } from '../lib/selectors'
 import { PageHeader, SectionTitle } from '../components/ui'
 import { cx, dotColor } from '../lib/cx'
+import { useFeedback } from '../components/feedback'
 
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 
@@ -33,13 +34,37 @@ export function Report() {
   const avgExpense = active.length ? t.expense / active.length : 0
   const best = [...active].sort((a, b) => b.saldo - a.saldo)[0]
   const years = [...new Set(state.transactions.map((x) => Number(x.date.slice(0, 4))))].sort()
+  const { toast } = useFeedback()
+  const [making, setMaking] = useState(false)
+
+  // O gerador de PDF só é baixado quando a pessoa pede, para não pesar no carregamento do app
+  const downloadPdf = async () => {
+    setMaking(true)
+    try {
+      const { downloadReportPdf } = await import('../lib/reportPdf')
+      downloadReportPdf({
+        year,
+        owner: state.settings.name,
+        income: t.income,
+        expense: t.expense,
+        balance: t.balance,
+        avgExpense,
+        months: months.map((m) => ({ label: monthLabel(m.m).split(' ')[0], income: m.Receitas, expense: m.Despesas, balance: m.saldo })),
+        categories: cats.slice(0, 10).map(({ value, cat }) => ({ name: cat?.name ?? 'Sem categoria', value, pct: pct(value, t.expense) })),
+      })
+    } catch {
+      toast('Não foi possível gerar o PDF. Verifique a internet e tente de novo.')
+    } finally {
+      setMaking(false)
+    }
+  }
 
   return (
     <>
       <PageHeader
         icon="📊"
         title={`Relatório de ${year}`}
-        description="O ano inteiro em um só lugar. Use “Imprimir / PDF” para salvar ou compartilhar."
+        description="O ano inteiro em um só lugar. Baixe em PDF para guardar ou compartilhar."
         actions={
           <div className="flex items-center gap-1 print:hidden">
             <button onClick={() => setYear(year - 1)} disabled={!!years.length && year <= years[0]} className="rounded p-1.5 text-ink-2 hover:bg-hover disabled:opacity-30" aria-label="Ano anterior">
@@ -49,8 +74,11 @@ export function Report() {
             <button onClick={() => setYear(year + 1)} disabled={!!years.length && year >= years[years.length - 1]} className="rounded p-1.5 text-ink-2 hover:bg-hover disabled:opacity-30" aria-label="Próximo ano">
               <ChevronRight size={16} />
             </button>
-            <button onClick={() => window.print()} className="ml-2 flex h-8 items-center gap-1.5 rounded-md border border-line-2 px-3 text-sm hover:bg-hover">
-              <Printer size={15} /> Imprimir / PDF
+            <button onClick={downloadPdf} disabled={making} className="ml-2 flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-white hover:brightness-110 disabled:opacity-60">
+              <Download size={15} /> {making ? 'Gerando…' : 'Baixar PDF'}
+            </button>
+            <button onClick={() => window.print()} className="hidden size-8 items-center justify-center rounded-md border border-line-2 text-ink-2 hover:bg-hover sm:flex" aria-label="Imprimir" title="Imprimir">
+              <Printer size={15} />
             </button>
           </div>
         }

@@ -7,16 +7,18 @@ import { fullDayLabel } from '../lib/format'
 import { AccountSelect, AmountInput, CategorySelect, MethodSelect, TypeSelect } from './properties'
 import { Checkbox, InlineText, Tag } from './ui'
 import { useDeleteTx } from './useDeleteTx'
+import { cx } from '../lib/cx'
 import { useFeedback } from './feedback'
 
-function Prop({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function Prop({ icon, label, children, editable = true }: { icon: ReactNode; label: string; children: ReactNode; editable?: boolean }) {
   return (
     <div className="flex min-h-[34px] items-center gap-1 text-sm">
-      <div className="flex w-[150px] shrink-0 items-center gap-2 px-1.5 text-ink-2">
+      <div className="flex w-[118px] shrink-0 items-center gap-2 px-1.5 text-ink-2 sm:w-[150px]">
         <span className="text-ink-3">{icon}</span>
         {label}
       </div>
-      <div className="min-w-0 flex-1">{children}</div>
+      {/* Em telas de toque não existe "passar o mouse": o fundo mostra que o campo é editável */}
+      <div className={cx('min-w-0 flex-1', editable && '[@media(hover:none)]:*:rounded [@media(hover:none)]:*:bg-hover')}>{children}</div>
     </div>
   )
 }
@@ -80,6 +82,7 @@ export function TxPeek({ id }: { id: string }) {
             placeholder="Sem título"
             className="mt-3 text-[32px] font-bold tracking-tight"
           />
+          <p className="mt-1 text-xs text-ink-3 [@media(hover:hover)]:hidden">Toque em qualquer campo para editar.</p>
 
           <div className="mt-4 space-y-0.5">
             <Prop icon={<Hash size={15} />} label="Valor">
@@ -103,7 +106,7 @@ export function TxPeek({ id }: { id: string }) {
               <AccountSelect value={tx.accountId} onChange={(id) => up({ accountId: id })} />
             </Prop>
             {(rule || tx.installment) && (
-              <Prop icon={<Repeat size={15} />} label="Repetição">
+              <Prop icon={<Repeat size={15} />} label="Repetição" editable={false}>
                 <div className="flex min-h-[30px] items-center gap-2 px-2">
                   {rule && (
                     <button

@@ -82,7 +82,7 @@ function AccountCard({ a, stats }: { a: Account; stats: { balance: number; pendi
       <div className="p-4">
         <div className="flex items-start justify-between">
           <EmojiButton value={a.emoji} onChange={(e) => updateAccount(a.id, { emoji: e })} size="lg" />
-          <button ref={setAnchor} onClick={() => setMenu(menu === 'none' ? 'main' : 'none')} className="rounded p-1 text-ink-3 opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-ink focus:opacity-100" aria-label="Opções da conta">
+          <button ref={setAnchor} onClick={() => setMenu(menu === 'none' ? 'main' : 'none')} className="rounded p-1 text-ink-3 hover:bg-hover hover:text-ink focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" aria-label="Opções da conta">
             <MoreHorizontal size={16} />
           </button>
         </div>
@@ -105,6 +105,10 @@ function AccountCard({ a, stats }: { a: Account; stats: { balance: number; pendi
             <span className="text-ink-2">{last ? relativeDay(last.date) : '—'}</span>
           </div>
         </div>
+        <button onClick={() => ui.go('transactions', { account: a.id })} className="mt-3 flex w-full items-center justify-between rounded-md bg-hover px-3 py-2 text-sm text-ink-2 hover:text-ink">
+          <span>Ver transações</span>
+          <ArrowRight size={15} />
+        </button>
       </div>
       <Popover anchor={anchor} open={menu !== 'none'} onClose={() => setMenu('none')} width={220} align="end">
         {menu === 'main' ? (
@@ -112,7 +116,7 @@ function AccountCard({ a, stats }: { a: Account; stats: { balance: number; pendi
             <MenuItem icon={<Palette size={15} />} onClick={() => setMenu('color')}>
               Mudar cor
             </MenuItem>
-            <MenuItem icon={<ArrowRight size={15} />} onClick={() => ui.go('transactions')}>
+            <MenuItem icon={<ArrowRight size={15} />} onClick={() => ui.go('transactions', { account: a.id })}>
               Ver transações
             </MenuItem>
             <MenuSep />

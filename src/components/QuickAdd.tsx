@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
-import { METHODS, METHOD_COLOR, type Method, type TxType } from '../lib/types'
+import { METHODS, type Method, type TxType } from '../lib/types'
 import type { QuickPreset } from '../lib/ui-context'
 import { currentMonth, dayLabel, money, monthLabel, monthOf, parseMoney, pct, today, uid } from '../lib/format'
 import { splitInstallments } from '../lib/recurring'
@@ -27,7 +27,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
   const [date, setDate] = useState(today())
   const [cat, setCat] = useState<string | null>(preset?.categoryId ?? null)
   const [method, setMethod] = useState<Method>('Pix')
-  const [account, setAccount] = useState<string | null>(state.accounts[0]?.id ?? null)
+  const [account, setAccount] = useState<string | null>(preset?.accountId ?? state.accounts[0]?.id ?? null)
   const [repeat, setRepeat] = useState<Repeat>(preset?.repeat ?? 'none')
   const [count, setCount] = useState(3)
   const cats = state.categories.filter((c) => c.type === type)
@@ -55,7 +55,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
     onClose()
   }
 
-  const field = 'ghost-input rounded-md border border-line-2 bg-pop px-2 py-1.5 text-sm'
+  const field = 'ghost-input block h-9 w-full min-w-0 rounded-md border border-line-2 bg-pop px-2 text-sm'
 
   return (
     <form
@@ -158,11 +158,11 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <label className="block">
+          <label className="block min-w-0">
             <span className="mb-1 block text-xs font-medium text-ink-3">{repeat === 'none' ? 'Data' : 'Primeira data'}</span>
-            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={field} />
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={cx(field, 'appearance-none text-left')} />
           </label>
-          <label className="block">
+          <label className="block min-w-0">
             <span className="mb-1 block text-xs font-medium text-ink-3">Pagamento</span>
             <select value={method} onChange={(e) => setMethod(e.target.value as Method)} className={field}>
               {METHODS.map((m) => (
@@ -172,7 +172,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
               ))}
             </select>
           </label>
-          <label className="col-span-2 block sm:col-span-1">
+          <label className="col-span-2 block min-w-0 sm:col-span-1">
             <span className="mb-1 block text-xs font-medium text-ink-3">Conta</span>
             <select value={account ?? ''} onChange={(e) => setAccount(e.target.value || null)} className={field}>
               {state.accounts.map((a) => (
@@ -183,9 +183,6 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
               <option value="">Sem conta</option>
             </select>
           </label>
-        </div>
-        <div className="mt-2">
-          <Tag color={METHOD_COLOR[method]}>{method}</Tag>
         </div>
       </div>
 

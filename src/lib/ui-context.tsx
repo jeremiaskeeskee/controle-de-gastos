@@ -3,12 +3,14 @@ import type { PageId } from './types'
 
 export interface UI {
   page: PageId
-  go: (p: PageId, opts?: { category?: string | null }) => void
+  go: (p: PageId, opts?: { category?: string | null; account?: string | null }) => void
   month: string
   setMonth: (m: string) => void
   /** filtro de categoria vindo da sidebar */
   categoryFilter: string | null
   setCategoryFilter: (id: string | null) => void
+  /** filtro de conta vindo da página Contas */
+  accountFilter: string | null
   openTx: (id: string | null) => void
   quickAdd: (preset?: QuickPreset) => void
 }
@@ -16,6 +18,7 @@ export interface UI {
 export interface QuickPreset {
   type?: 'expense' | 'income'
   categoryId?: string
+  accountId?: string
   repeat?: 'none' | 'monthly' | 'installments'
 }
 

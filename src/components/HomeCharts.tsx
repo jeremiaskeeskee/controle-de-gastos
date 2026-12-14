@@ -39,9 +39,17 @@ export function MonthHero({ month, txs, prevTxs }: { month: string; txs: Transac
 
       <div className="relative grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @4xl:items-end">
         <div className="@container">
-          <div className="text-sm text-white/75">Saldo de {monthLabel(month).toLowerCase()}</div>
+          <div className="text-sm text-white/75">Saldo livre de {monthLabel(month).toLowerCase()}</div>
           <div className="tnum mt-1 text-[38px] leading-none font-extrabold tracking-tight sm:text-[46px]">{money(balance)}</div>
-          <div className="mt-2 text-sm text-white/80">{t.income <= 0 ? 'Lance suas receitas para ver quanto sobra' : t.balance >= 0 ? `${pct(t.balance, t.income)}% da renda guardada` : `Gastou ${pct(-t.balance, t.income)}% a mais do que ganhou`}</div>
+          <div className="mt-2 text-sm text-white/80">{t.income <= 0 ? 'Lance suas receitas para ver quanto sobra' : t.balance >= 0 ? `Sobrou ${pct(t.balance, t.income)}% da renda` : `Saiu ${pct(-t.balance, t.income)}% a mais do que entrou`}</div>
+          {/* O dinheiro guardado fica à parte: não é gasto, mas também não está livre */}
+          {t.saved !== 0 && (
+            <div className="mt-3 inline-flex flex-wrap items-center gap-x-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm">
+              <span aria-hidden="true">🌱</span>
+              <span className="font-semibold">{t.saved > 0 ? `${money(t.saved)} guardados em metas` : `${money(-t.saved)} retirados das metas`}</span>
+              <span className="text-white/75">{t.saved > 0 ? '· já separados, fora do saldo livre' : '· voltaram para o saldo livre'}</span>
+            </div>
+          )}
 
 
           <dl className="mt-5 grid gap-2 @md:grid-cols-3">

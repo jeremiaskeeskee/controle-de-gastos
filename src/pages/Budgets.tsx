@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { GOAL_SAVE_CAT } from '../lib/reducer'
 import { ArrowRight, Check, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
@@ -17,7 +18,7 @@ export function Budgets() {
   const [creating, setCreating] = useState(false)
   const txs = useMemo(() => inMonth(state.transactions, ui.month), [state.transactions, ui.month])
   const spentBy = new Map(byCategory(txs, state.categories).map((x) => [x.id, x.value]))
-  const expenseCats = state.categories.filter((c) => c.type === 'expense')
+  const expenseCats = state.categories.filter((c) => c.type === 'expense' && c.id !== GOAL_SAVE_CAT.id)
   const withBudget = expenseCats.filter((c) => c.budget > 0)
   const without = expenseCats.filter((c) => c.budget <= 0)
 
@@ -200,7 +201,7 @@ function NewBudget({ open, onClose, spentBy }: { open: boolean; onClose: () => v
 function NewBudgetForm({ onClose, spentBy }: { onClose: () => void; spentBy: Map<string, number> }) {
   const { state, addCat, updateCat } = useStore()
   const { toast } = useFeedback()
-  const free = state.categories.filter((c) => c.type === 'expense' && c.budget <= 0)
+  const free = state.categories.filter((c) => c.type === 'expense' && c.id !== GOAL_SAVE_CAT.id && c.budget <= 0)
   const [catId, setCatId] = useState<string | null>(free[0]?.id ?? null)
   const [newName, setNewName] = useState('')
   const [raw, setRaw] = useState('')

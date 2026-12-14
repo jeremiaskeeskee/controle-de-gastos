@@ -16,6 +16,7 @@ import { useUI } from '../lib/ui-context'
  */
 export function Accounts() {
   const { state, addAccount } = useStore()
+  const ui = useUI()
   const cardIds = useMemo(() => new Set(state.accounts.filter(isCard).map((a) => a.id)), [state.accounts])
   const balances = useMemo(() => {
     const m = new Map<string, { balance: number; pending: number; count: number }>()
@@ -39,6 +40,8 @@ export function Accounts() {
   // Tudo que já foi comprado no cartão e ainda não foi pago
   const cardDebt = state.transactions.filter((t) => t.type === 'expense' && !t.paid && t.accountId && cardIds.has(t.accountId) && t.date <= today()).reduce((s, t) => s + t.amount, 0)
   const unassigned = state.transactions.filter((t) => !t.accountId).length
+  // O que foi guardado saiu das contas, mas continua sendo seu: fica separado nas metas
+  const inGoals = state.goals.reduce((s, g) => s + g.saved, 0)
 
   return (
     <>
@@ -60,6 +63,13 @@ export function Accounts() {
                 <div className={cx('tnum mt-1 text-xl font-semibold', total - cardDebt < 0 && 'text-neg')}>{money(total - cardDebt)}</div>
               </div>
             </>
+          )}
+          {inGoals > 0 && (
+            <button onClick={() => ui.go('goals')} className="-m-1.5 rounded-md p-1.5 text-left hover:bg-hover">
+              <div className="text-xs text-ink-2">🌱 Guardado em metas</div>
+              <div className="tnum mt-1 text-xl font-semibold">{money(inGoals)}</div>
+              <div className="text-xs text-ink-3">Separado, não está livre para gastar</div>
+            </button>
           )}
         </div>
 

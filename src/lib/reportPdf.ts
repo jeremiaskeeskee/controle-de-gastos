@@ -6,9 +6,10 @@ export interface ReportPdfData {
   owner: string
   income: number
   expense: number
+  saved: number
   balance: number
   avgExpense: number
-  months: { label: string; income: number; expense: number; balance: number }[]
+  months: { label: string; income: number; expense: number; saved: number; balance: number }[]
   categories: { name: string; value: number; pct: number }[]
 }
 
@@ -53,8 +54,8 @@ export function buildReportPdf(d: ReportPdfData) {
   const stats: [string, string, readonly [number, number, number]][] = [
     ['Receitas no ano', money(d.income), INK],
     ['Despesas no ano', money(d.expense), INK],
-    ['Saldo do ano', money(d.balance), d.balance >= 0 ? POS : NEG],
-    ['Gasto médio por mês', money(d.avgExpense), INK],
+    ['Guardado em metas', money(d.saved), INK],
+    ['Saldo livre do ano', money(d.balance), d.balance >= 0 ? POS : NEG],
   ]
   const gap = 4
   const bw = (W - M * 2 - gap * 3) / 4
@@ -80,17 +81,17 @@ export function buildReportPdf(d: ReportPdfData) {
   autoTable(doc, {
     startY: 72,
     margin: { left: M, right: M },
-    head: [['Mês', 'Receitas', 'Despesas', 'Saldo']],
-    body: d.months.map((m) => [m.label, money(m.income), money(m.expense), money(m.balance)]),
-    foot: [['Total', money(d.income), money(d.expense), money(d.balance)]],
+    head: [['Mês', 'Receitas', 'Despesas', 'Guardado', 'Saldo livre']],
+    body: d.months.map((m) => [m.label, money(m.income), money(m.expense), money(m.saved), money(m.balance)]),
+    foot: [['Total', money(d.income), money(d.expense), money(d.saved), money(d.balance)]],
     theme: 'plain',
     styles: { font: 'helvetica', fontSize: 9.5, textColor: [...INK], cellPadding: { top: 2, bottom: 2, left: 2, right: 2 } },
     headStyles: { textColor: [...MUTED], fontStyle: 'normal', fontSize: 8.5, lineWidth: { bottom: 0.3 }, lineColor: [210, 210, 210] },
     footStyles: { fontStyle: 'bold', lineWidth: { top: 0.3 }, lineColor: [210, 210, 210] },
-    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
+    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
     didParseCell: (c) => {
       if (c.column.index > 0 && c.section !== 'body') c.cell.styles.halign = 'right'
-      if (c.column.index === 3 && c.section !== 'head') {
+      if (c.column.index === 4 && c.section !== 'head') {
         const v = c.section === 'foot' ? d.balance : d.months[c.row.index]?.balance ?? 0
         if (v > 0) c.cell.styles.textColor = [...POS]
         if (v < 0) c.cell.styles.textColor = [...NEG]

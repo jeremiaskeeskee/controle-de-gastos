@@ -4,7 +4,7 @@ import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
 import type { Transaction, TxType } from '../lib/types'
 import { currentMonth, dayLabel, daysInMonth, money, monthLabel, relativeDay, today } from '../lib/format'
-import { inMonth, totals } from '../lib/selectors'
+import { inMonth, isGoalMove, totals } from '../lib/selectors'
 import { AmountInput, CategorySelect, MethodSelect } from '../components/properties'
 import { Checkbox, InlineText, PageHeader, Tag } from '../components/ui'
 import { cx, dotColor, openPicker } from '../lib/cx'
@@ -35,7 +35,8 @@ export function Transactions() {
     let r = inMonth(state.transactions, ui.month)
     if (ui.categoryFilter) r = r.filter((t) => t.categoryId === ui.categoryFilter)
     if (ui.accountFilter) r = r.filter((t) => t.accountId === ui.accountFilter)
-    if (typeFilter !== 'all') r = r.filter((t) => t.type === typeFilter)
+    // Despesas e Receitas mostram só gastos e entradas de verdade; o que foi guardado em metas aparece em Todas
+    if (typeFilter !== 'all') r = r.filter((t) => t.type === typeFilter && !isGoalMove(t))
     if (q.trim()) {
       const s = q.trim().toLowerCase()
       r = r.filter((t) => t.description.toLowerCase().includes(s) || t.notes.toLowerCase().includes(s) || (t.categoryId && catById.get(t.categoryId)?.name.toLowerCase().includes(s)))
@@ -162,9 +163,14 @@ export function Transactions() {
               <span className="text-ink-3">Receitas</span> <span className="tnum text-pos">{money(t.income)}</span>
             </span>
           )}
+          {typeFilter === 'all' && t.saved !== 0 && (
+            <span>
+              <span className="text-ink-3">🌱 {t.saved > 0 ? 'Guardado em metas' : 'Retirado das metas'}</span> <span className="tnum text-ink">{money(Math.abs(t.saved))}</span>
+            </span>
+          )}
           {typeFilter === 'all' && (
             <span>
-              <span className="text-ink-3">Saldo</span> <span className={cx('tnum font-medium', t.balance >= 0 ? 'text-pos' : 'text-neg')}>{money(t.balance)}</span>
+              <span className="text-ink-3">Saldo livre</span> <span className={cx('tnum font-medium', t.balance >= 0 ? 'text-pos' : 'text-neg')}>{money(t.balance)}</span>
             </span>
           )}
         </div>

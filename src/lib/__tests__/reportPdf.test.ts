@@ -7,9 +7,10 @@ const data = {
   owner: 'Ana 🙂',
   income: 27034.4,
   expense: 16328.92,
-  balance: 10705.48,
+  saved: 1500,
+  balance: 9205.48,
   avgExpense: 4082.23,
-  months: meses.map((label, i) => ({ label, income: i > 7 ? 6000 : 0, expense: i > 7 ? 4000 : 0, balance: i === 9 ? -300 : i > 7 ? 2000 : 0 })),
+  months: meses.map((label, i) => ({ label, income: i > 7 ? 6000 : 0, expense: i > 7 ? 4000 : 0, saved: i > 7 ? 375 : 0, balance: i === 9 ? -300 : i > 7 ? 2000 : 0 })),
   categories: [
     { name: 'Moradia', value: 6000, pct: 37 },
     { name: '🍔 Restaurantes', value: 2100.5, pct: 13 },
@@ -24,6 +25,7 @@ describe('relatório em PDF', () => {
     expect(raw.startsWith('%PDF')).toBe(true)
     expect(raw).toContain('Relat')
     expect(raw).toContain('2026')
+    expect(raw).toContain('Guardado')
   })
 
   it('funciona sem despesas no ano', () => {

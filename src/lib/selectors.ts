@@ -4,22 +4,34 @@ import { monthOf } from './format'
 
 export const inMonth = (txs: Transaction[], month: string) => txs.filter((t) => monthOf(t.date) === month)
 
+/** É uma movimentação de meta (guardar ou retirar dinheiro), e não um gasto ou uma receita de verdade */
+export const isGoalMove = (t: Pick<Transaction, 'goalId'>) => !!t.goalId
+
+/**
+ * Somas de um conjunto de lançamentos.
+ * Guardar dinheiro numa meta não é gasto, e retirar não é receita: isso vai para `saved`
+ * (o que foi guardado menos o que foi retirado). O dinheiro guardado também não está livre,
+ * então o saldo é o que entrou, menos o que foi gasto, menos o que foi guardado.
+ */
 export function totals(txs: Transaction[]) {
   let income = 0
   let expense = 0
+  let saved = 0
   let pending = 0
   for (const t of txs) {
-    if (t.type === 'income') income += t.amount
+    if (isGoalMove(t)) saved += t.type === 'expense' ? t.amount : -t.amount
+    else if (t.type === 'income') income += t.amount
     else expense += t.amount
-    if (!t.paid && t.type === 'expense') pending += t.amount
+    if (!t.paid && t.type === 'expense' && !isGoalMove(t)) pending += t.amount
   }
-  return { income, expense, balance: income - expense, pending }
+  const r = (n: number) => Math.round(n * 100) / 100
+  return { income: r(income), expense: r(expense), saved: r(saved), balance: r(income - expense - saved), pending: r(pending) }
 }
 
 export function byCategory(txs: Transaction[], cats: Category[], type: 'expense' | 'income' = 'expense') {
   const map = new Map<string, number>()
   for (const t of txs) {
-    if (t.type !== type) continue
+    if (t.type !== type || isGoalMove(t)) continue
     const k = t.categoryId ?? '__none'
     map.set(k, (map.get(k) ?? 0) + t.amount)
   }

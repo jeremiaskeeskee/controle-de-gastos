@@ -21,7 +21,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: 'month-stats',
       title: 'Seu mês em um olhar',
-      text: 'O saldo do mês, quanto entrou, quanto saiu e o que ainda falta pagar. A linha mostra como o saldo mudou dia a dia; passe o dedo ou o mouse para ver cada dia.',
+      text: 'O saldo livre do mês (o que entrou, menos o que saiu e o que foi guardado em metas), quanto entrou, quanto saiu e o que ainda falta pagar. O dinheiro guardado aparece à parte: não é gasto, mas também não está livre. A linha mostra o saldo dia a dia.',
     },
     {
       target: 'bills',
@@ -111,7 +111,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: 'goal-save',
       title: 'Guardar dinheiro',
-      text: 'Registre cada valor que você guardou. Ele vira uma movimentação em Transações, então o saldo do mês fica certo.',
+      text: 'Registre cada valor que você guardou. Ele sai da conta e aparece como “Guardado em metas”: não conta como gasto, mas sai do saldo livre, para você não gastar esse dinheiro sem querer.',
     },
     {
       target: 'goal-whatif',

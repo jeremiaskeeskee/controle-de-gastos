@@ -26,11 +26,11 @@ export function Report() {
       Array.from({ length: 12 }, (_, i) => {
         const m = `${year}-${String(i + 1).padStart(2, '0')}`
         const tt = totals(yearTxs.filter((x) => x.date.startsWith(m)))
-        return { m, label: monthShort(m), Receitas: tt.income, Despesas: tt.expense, saldo: tt.balance }
+        return { m, label: monthShort(m), Receitas: tt.income, Despesas: tt.expense, guardado: tt.saved, saldo: tt.balance }
       }),
     [yearTxs, year],
   )
-  const active = months.filter((m) => m.Receitas || m.Despesas)
+  const active = months.filter((m) => m.Receitas || m.Despesas || m.guardado)
   const avgExpense = active.length ? t.expense / active.length : 0
   const best = [...active].sort((a, b) => b.saldo - a.saldo)[0]
   const years = [...new Set(state.transactions.map((x) => Number(x.date.slice(0, 4))))].sort()
@@ -47,9 +47,10 @@ export function Report() {
         owner: state.settings.name,
         income: t.income,
         expense: t.expense,
+        saved: t.saved,
         balance: t.balance,
         avgExpense,
-        months: months.map((m) => ({ label: monthLabel(m.m).split(' ')[0], income: m.Receitas, expense: m.Despesas, balance: m.saldo })),
+        months: months.map((m) => ({ label: monthLabel(m.m).split(' ')[0], income: m.Receitas, expense: m.Despesas, saved: m.guardado, balance: m.saldo })),
         categories: cats.slice(0, 10).map(({ value, cat }) => ({ name: cat?.name ?? 'Sem categoria', value, pct: pct(value, t.expense) })),
       })
     } catch {
@@ -86,10 +87,10 @@ export function Report() {
 
       <div className="@container mx-auto mt-8 w-full max-w-[1100px] space-y-10 px-5 sm:px-10 xl:px-24">
         <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
-          <Stat label="Receitas no ano" value={money(t.income)} />
-          <Stat label="Despesas no ano" value={money(t.expense)} />
-          <Stat label="Saldo do ano" value={money(t.balance)} tone={t.balance >= 0 ? 'pos' : 'neg'} hint={!t.income ? undefined : t.balance >= 0 ? `${pct(t.balance, t.income)}% da renda sobrou` : `Gastou ${pct(-t.balance, t.income)}% a mais do que ganhou`} />
-          <Stat label="Gasto médio por mês" value={money(avgExpense)} hint={best ? `Melhor mês: ${monthLabel(best.m).split(' ')[0].toLowerCase()}` : undefined} />
+          <Stat label="Receitas no ano" value={money(t.income)} hint={best ? `Melhor mês: ${monthLabel(best.m).split(' ')[0].toLowerCase()}` : undefined} />
+          <Stat label="Despesas no ano" value={money(t.expense)} hint={active.length ? `Média de ${money(avgExpense)} por mês` : undefined} />
+          <Stat label="🌱 Guardado em metas" value={money(t.saved)} hint={t.income && t.saved > 0 ? `${pct(t.saved, t.income)}% da renda · fora do saldo livre` : 'Não é gasto, mas fica separado'} />
+          <Stat label="Saldo livre do ano" value={money(t.balance)} tone={t.balance >= 0 ? 'pos' : 'neg'} hint={!t.income ? undefined : t.balance >= 0 ? `Sobrou ${pct(t.balance, t.income)}% da renda` : `Saiu ${pct(-t.balance, t.income)}% a mais do que entrou`} />
         </div>
 
         <section>
@@ -148,15 +149,17 @@ export function Report() {
                   <th className="py-1.5 font-normal">Mês</th>
                   <th className="py-1.5 text-right font-normal">Receitas</th>
                   <th className="py-1.5 text-right font-normal">Despesas</th>
-                  <th className="py-1.5 text-right font-normal">Saldo</th>
+                  <th className="py-1.5 text-right font-normal">Guardado</th>
+                  <th className="py-1.5 text-right font-normal">Saldo livre</th>
                 </tr>
               </thead>
               <tbody>
                 {months.map((m) => (
-                  <tr key={m.m} className={cx('border-b border-line', !m.Receitas && !m.Despesas && 'text-ink-3')}>
+                  <tr key={m.m} className={cx('border-b border-line', !m.Receitas && !m.Despesas && !m.guardado && 'text-ink-3')}>
                     <td className="py-1.5 capitalize">{monthLabel(m.m).split(' ')[0]}</td>
                     <td className="tnum py-1.5 text-right">{money(m.Receitas)}</td>
                     <td className="tnum py-1.5 text-right">{money(m.Despesas)}</td>
+                    <td className="tnum py-1.5 text-right">{money(m.guardado)}</td>
                     <td className={cx('tnum py-1.5 text-right font-medium', m.saldo > 0 && 'text-pos', m.saldo < 0 && 'text-neg')}>{money(m.saldo)}</td>
                   </tr>
                 ))}
@@ -164,6 +167,7 @@ export function Report() {
                   <td className="py-2">Total</td>
                   <td className="tnum py-2 text-right">{money(t.income)}</td>
                   <td className="tnum py-2 text-right">{money(t.expense)}</td>
+                  <td className="tnum py-2 text-right">{money(t.saved)}</td>
                   <td className={cx('tnum py-2 text-right', t.balance >= 0 ? 'text-pos' : 'text-neg')}>{money(t.balance)}</td>
                 </tr>
               </tbody>

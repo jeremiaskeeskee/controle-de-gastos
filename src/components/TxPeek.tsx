@@ -92,14 +92,24 @@ export function TxPeek({ id }: { id: string }) {
             <Prop icon={<Hash size={15} />} label="Valor">
               <AmountInput value={tx.amount} type={tx.type} onCommit={(n) => up({ amount: n })} className="!justify-start text-left" />
             </Prop>
-            {tx.type === 'expense' && workTime(tx.amount, state.settings) && (
+            {tx.type === 'expense' && !tx.goalId && workTime(tx.amount, state.settings) && (
               <Prop icon={<Clock size={15} />} label="Em trabalho" editable={false}>
                 <div className="flex min-h-[30px] items-center px-2 text-ink-2">≈ {workTime(tx.amount, state.settings)} do seu trabalho</div>
               </Prop>
             )}
-            <Prop icon={<Layers size={15} />} label="Tipo">
-              <TypeSelect value={tx.type} onChange={(t) => up({ type: t, categoryId: t === tx.type ? tx.categoryId : null })} />
-            </Prop>
+            {tx.goalId ? (
+              // Movimentação de meta: não é gasto nem receita, e o tipo não se troca daqui (mudaria o saldo da meta)
+              <Prop icon={<Layers size={15} />} label="Tipo" editable={false}>
+                <div className="flex min-h-[30px] items-center gap-1.5 px-2">
+                  <span aria-hidden="true">🌱</span>
+                  {tx.type === 'expense' ? 'Guardado' : 'Retirado'} {tx.type === 'expense' ? 'na meta' : 'da meta'} {state.goals.find((g) => g.id === tx.goalId)?.name ?? ''}
+                </div>
+              </Prop>
+            ) : (
+              <Prop icon={<Layers size={15} />} label="Tipo">
+                <TypeSelect value={tx.type} onChange={(t) => up({ type: t, categoryId: t === tx.type ? tx.categoryId : null })} />
+              </Prop>
+            )}
             <Prop icon={<TagIcon size={15} />} label="Categoria">
               <CategorySelect value={tx.categoryId} type={tx.type} onChange={(id) => up({ categoryId: id })} />
             </Prop>

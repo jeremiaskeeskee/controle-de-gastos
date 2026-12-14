@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { GOAL_SAVE_CAT } from '../lib/reducer'
 import { ArrowLeftRight, ChartColumn, ChevronRight, ChevronsLeft, Cloud, CloudOff, Landmark, LayoutDashboard, Loader2, LogOut, Moon, PiggyBank, Plus, Repeat, Settings, Sun, Monitor, Tags, Target, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { displayName, supabase, syncStatus } from '../lib/cloud'
@@ -101,7 +102,7 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
         </button>
         {catsOpen &&
           state.categories
-            .filter((c) => c.type === 'expense')
+            .filter((c) => c.type === 'expense' && c.id !== GOAL_SAVE_CAT.id)
             .map((c) => {
               const active = ui.page === 'transactions' && ui.categoryFilter === c.id
               return (

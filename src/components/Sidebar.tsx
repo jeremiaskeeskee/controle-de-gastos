@@ -8,15 +8,31 @@ import { useUI } from '../lib/ui-context'
 import type { PageId, Theme } from '../lib/types'
 import { cx, dotColor } from '../lib/cx'
 
-const PAGES: { id: PageId; icon: string; label: string }[] = [
-  { id: 'home', icon: '🏡', label: 'Visão geral' },
-  { id: 'transactions', icon: '🧾', label: 'Transações' },
-  { id: 'recurring', icon: '🔁', label: 'Contas fixas' },
-  { id: 'accounts', icon: '🏦', label: 'Contas' },
-  { id: 'budgets', icon: '🎯', label: 'Orçamentos' },
-  { id: 'categories', icon: '🏷️', label: 'Categorias' },
-  { id: 'goals', icon: '🌱', label: 'Metas' },
-  { id: 'report', icon: '📊', label: 'Relatório anual' },
+// O menu é dividido em grupos: o dia a dia primeiro, depois o planejamento e, por último, a organização
+const GROUPS: { title: string | null; pages: { id: PageId; icon: string; label: string }[] }[] = [
+  {
+    title: null,
+    pages: [
+      { id: 'home', icon: '🏡', label: 'Visão geral' },
+      { id: 'transactions', icon: '🧾', label: 'Transações' },
+      { id: 'report', icon: '📊', label: 'Relatório anual' },
+    ],
+  },
+  {
+    title: 'Planejamento',
+    pages: [
+      { id: 'recurring', icon: '🔁', label: 'Contas fixas' },
+      { id: 'budgets', icon: '🎯', label: 'Orçamentos' },
+      { id: 'goals', icon: '🌱', label: 'Metas' },
+    ],
+  },
+  {
+    title: 'Organização',
+    pages: [
+      { id: 'accounts', icon: '🏦', label: 'Contas' },
+      { id: 'categories', icon: '🏷️', label: 'Categorias' },
+    ],
+  },
 ]
 
 export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNavigate: () => void }) {
@@ -61,22 +77,28 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
       </div>
 
       <nav className="mt-3 flex-1 overflow-y-auto px-2 pb-4">
-        {PAGES.map((p) => {
-          const active = ui.page === p.id && !(p.id === 'transactions' && ui.categoryFilter)
-          return (
-            <button
-              key={p.id}
-              onClick={() => navigate(p.id, null)}
-              className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover', active && 'bg-active font-medium text-ink')}
-            >
-              <span className="w-[22px] text-center text-base leading-none">{p.icon}</span>
-              <span className="truncate">{p.label}</span>
-            </button>
-          )
-        })}
+        {GROUPS.map((g) => (
+          <div key={g.title ?? 'inicio'} className={g.title ? 'mt-5' : undefined}>
+            {g.title && <div className="mb-0.5 px-2 py-1 text-xs font-medium text-ink-3">{g.title}</div>}
+            {g.pages.map((p) => {
+              const active = ui.page === p.id && !(p.id === 'transactions' && ui.categoryFilter)
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => navigate(p.id, null)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover', active && 'bg-active font-medium text-ink')}
+                >
+                  <span className="w-[22px] text-center text-base leading-none">{p.icon}</span>
+                  <span className="truncate">{p.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        ))}
 
         <button onClick={() => setCatsOpen((o) => !o)} className="mt-5 mb-0.5 flex w-full items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-ink-3 hover:bg-hover">
-          <span>Categorias</span>
+          <span>Gastos por categoria</span>
           <ChevronRight size={12} className={cx('transition-transform', catsOpen && 'rotate-90')} />
         </button>
         {catsOpen &&

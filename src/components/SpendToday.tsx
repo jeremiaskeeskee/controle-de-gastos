@@ -5,6 +5,7 @@ import { spendToday } from '../lib/insights'
 import { money, today } from '../lib/format'
 import { AmountInput } from './properties'
 import { cx } from '../lib/cx'
+import { useCountUp } from '../lib/hooks'
 
 /** "Hoje você ainda pode gastar R$ X": a resposta direta, com a conta explicada logo abaixo */
 export function SpendToday() {
@@ -29,8 +30,12 @@ export function SpendToday() {
 
   const over = r.leftToday < 0
   const broke = r.monthLeft < 0
+  // Quanto do valor de hoje já foi usado (o anel do medidor)
+  const used = broke ? 1 : r.perDay > 0 ? Math.min(1, r.spentToday / r.perDay) : 1
   return (
-    <div data-tour="spend-today" className={cx('rounded-lg border p-4 sm:p-5', broke ? 'border-neg/40' : 'border-line')} style={{ background: broke ? 'var(--tag-red-bg)' : over ? 'var(--tag-orange-bg)' : 'var(--tag-green-bg)' }}>
+    <div data-tour="spend-today" className={cx('flex flex-col gap-4 rounded-xl border p-4 shadow-card sm:flex-row sm:items-center sm:p-5', broke ? 'border-neg/40' : 'border-line')} style={{ background: broke ? 'var(--tag-red-bg)' : over ? 'var(--tag-orange-bg)' : 'var(--tag-green-bg)' }}>
+      <Gauge used={used} tone={broke ? 'neg' : over ? 'warn' : 'pos'} />
+      <div className="min-w-0 flex-1">
       {broke ? (
         <>
           <div className="text-sm text-ink-2">Este mês já passou da renda</div>
@@ -48,7 +53,9 @@ export function SpendToday() {
       ) : (
         <>
           <div className="text-sm text-ink-2">Hoje você ainda pode gastar</div>
-          <div className="tnum mt-0.5 text-[32px] leading-tight font-bold tracking-tight text-pos">{money(r.leftToday)}</div>
+          <div className="tnum mt-0.5 text-[32px] leading-tight font-extrabold tracking-tight text-pos">
+            <CountMoney value={r.leftToday} />
+          </div>
           <p className="mt-1 text-sm text-ink-2">
             {money(r.perDay)} por dia até o fim do mês · {r.daysLeft === 1 ? 'último dia' : `faltam ${r.daysLeft} dias`}
             {r.spentToday > 0 && <> · já gastou {money(r.spentToday)} hoje</>}
@@ -72,6 +79,44 @@ export function SpendToday() {
           </p>
         </div>
       )}
+      </div>
+    </div>
+  )
+}
+
+function CountMoney({ value }: { value: number }) {
+  return <>{money(useCountUp(value))}</>
+}
+
+/** Medidor circular: quanto do valor de hoje já foi usado. A cor vem com o texto do lado, nunca sozinha. */
+function Gauge({ used, tone }: { used: number; tone: 'pos' | 'warn' | 'neg' }) {
+  const size = 88
+  const stroke = 9
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const color = tone === 'pos' ? 'var(--pos)' : tone === 'warn' ? 'var(--tag-orange-dot)' : 'var(--neg)'
+  const pctUsed = Math.round(used * 100)
+  return (
+    <div className="relative shrink-0 self-start sm:self-center" style={{ width: size, height: size }} role="img" aria-label={`${pctUsed}% do valor de hoje já usado`}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-black/10 dark:text-white/10" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - used)}
+          className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <span className="tnum text-lg font-extrabold">{pctUsed}%</span>
+        <span className="mt-0.5 text-[10px] text-ink-2">usado hoje</span>
+      </div>
     </div>
   )
 }

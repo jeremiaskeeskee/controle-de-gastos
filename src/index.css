@@ -3,25 +3,31 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* Identidade do Caderno: papel quente, tinta grafite e destaque anil */
-  --page: #fdfcfa;
-  --side: #f5f3ee;
-  --ink: #2b2a26;
-  --ink-2: rgba(43, 42, 38, 0.66);
-  --ink-3: rgba(43, 42, 38, 0.45);
-  --line: rgba(43, 42, 38, 0.09);
-  --line-2: rgba(43, 42, 38, 0.16);
-  --hover: rgba(43, 42, 38, 0.055);
-  --active: rgba(43, 42, 38, 0.095);
+  /* Identidade do Caderno: fundo limpo levemente frio, tinta grafite e a marca em degradê violeta → azul */
+  --page: #f7f8fb;
+  --side: #f0f1f6;
+  --ink: #1c1f2b;
+  --ink-2: rgba(28, 31, 43, 0.66);
+  --ink-3: rgba(28, 31, 43, 0.46);
+  --line: rgba(28, 31, 43, 0.08);
+  --line-2: rgba(28, 31, 43, 0.15);
+  --hover: rgba(28, 31, 43, 0.05);
+  --active: rgba(28, 31, 43, 0.085);
   --card: #ffffff;
   --pop: #ffffff;
   --accent: #5a4fcf;
-  --accent-soft: rgba(90, 79, 207, 0.12);
-  --pos: #2f8f55;
+  --accent-soft: rgba(90, 79, 207, 0.11);
+  --pos: #23865a;
   --neg: #d13d3a;
-  /* Capa com pauta de caderno sobre degradê anil → papel → pêssego */
-  --cover: repeating-linear-gradient(0deg, transparent 0 27px, rgba(90, 79, 207, 0.11) 27px 28px), linear-gradient(120deg, #e6e2fb 0%, #f4eee4 55%, #fbe3d2 100%);
-  --shadow: rgba(30, 25, 15, 0.05) 0 0 0 1px, rgba(30, 25, 15, 0.08) 0 3px 6px, rgba(30, 25, 15, 0.16) 0 9px 24px;
+  /* Marca: usada só nos destaques (saldo, botão principal, item ativo) */
+  --brand: linear-gradient(135deg, #7b5cf0 0%, #5a4fcf 45%, #2f74d0 100%);
+  /* Cores dos gráficos (validadas para daltonismo e contraste no fundo claro) */
+  --chart-in: #5a4fcf;
+  --chart-out: #e2712b;
+  /* Fundo das telas de entrada: brilhos suaves da marca */
+  --cover: radial-gradient(900px 520px at 0% 0%, rgba(123, 92, 240, 0.2), transparent 65%), radial-gradient(800px 520px at 100% 10%, rgba(47, 116, 208, 0.16), transparent 65%), #f7f8fb;
+  --shadow: rgba(16, 18, 30, 0.05) 0 0 0 1px, rgba(16, 18, 30, 0.08) 0 3px 6px, rgba(16, 18, 30, 0.14) 0 12px 28px;
+  --card-shadow: 0 1px 2px rgba(16, 18, 30, 0.04), 0 6px 20px rgba(16, 18, 30, 0.05);
 
   --tag-default-bg: rgba(43, 42, 38, 0.08); --tag-default-fg: #2b2a26;
   --tag-gray-bg: #ecebe7;   --tag-gray-fg: #3d3b36;   --tag-gray-dot: #8a8780;
@@ -38,23 +44,28 @@
 }
 
 .dark {
-  --page: #18181b;
-  --side: #1f1f23;
-  --ink: rgba(255, 255, 255, 0.88);
-  --ink-2: rgba(255, 255, 255, 0.58);
-  --ink-3: rgba(255, 255, 255, 0.36);
-  --line: rgba(255, 255, 255, 0.08);
+  /* Escuro levemente azulado: mais profundo que o cinza puro */
+  --page: #111219;
+  --side: #15161f;
+  --ink: rgba(255, 255, 255, 0.9);
+  --ink-2: rgba(255, 255, 255, 0.6);
+  --ink-3: rgba(255, 255, 255, 0.38);
+  --line: rgba(255, 255, 255, 0.075);
   --line-2: rgba(255, 255, 255, 0.14);
   --hover: rgba(255, 255, 255, 0.055);
   --active: rgba(255, 255, 255, 0.09);
-  --card: #1f1f23;
-  --pop: #26262b;
-  --accent: #6c63e8;
-  --accent-soft: rgba(124, 116, 240, 0.2);
+  --card: #1a1c25;
+  --pop: #20222d;
+  --accent: #7c72f2;
+  --accent-soft: rgba(124, 114, 242, 0.2);
   --pos: #4fbf7a;
   --neg: #ef6461;
-  --cover: repeating-linear-gradient(0deg, transparent 0 27px, rgba(255, 255, 255, 0.05) 27px 28px), linear-gradient(120deg, #2b2655 0%, #26221f 55%, #3d2617 100%);
-  --shadow: rgba(0, 0, 0, 0.12) 0 0 0 1px, rgba(0, 0, 0, 0.22) 0 3px 6px, rgba(0, 0, 0, 0.42) 0 9px 24px;
+  --brand: linear-gradient(135deg, #7b5cf0 0%, #5a4fcf 45%, #2f6fc4 100%);
+  --chart-in: #8b84f5;
+  --chart-out: #d9702c;
+  --cover: radial-gradient(900px 520px at 0% 0%, rgba(123, 92, 240, 0.28), transparent 65%), radial-gradient(800px 520px at 100% 10%, rgba(47, 116, 208, 0.2), transparent 65%), #111219;
+  --shadow: rgba(0, 0, 0, 0.2) 0 0 0 1px, rgba(0, 0, 0, 0.25) 0 3px 6px, rgba(0, 0, 0, 0.45) 0 12px 28px;
+  --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 6px 20px rgba(0, 0, 0, 0.25);
 
   --tag-default-bg: rgba(255, 255, 255, 0.09); --tag-default-fg: rgba(255, 255, 255, 0.85);
   --tag-gray-bg: #34333a;   --tag-gray-fg: rgba(255,255,255,.88); --tag-gray-dot: #a3a19b;
@@ -87,7 +98,8 @@
   --color-pos: var(--pos);
   --color-neg: var(--neg);
   --shadow-pop: var(--shadow);
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Helvetica, 'Apple Color Emoji', Arial, sans-serif, 'Segoe UI Emoji', 'Segoe UI Symbol';
+  --shadow-card: var(--card-shadow);
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Helvetica, 'Apple Color Emoji', Arial, sans-serif, 'Segoe UI Emoji', 'Segoe UI Symbol';
   --font-mono: 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -102,6 +114,10 @@ body {
 ::selection { background: var(--accent-soft); }
 
 .tnum { font-variant-numeric: tabular-nums; }
+
+/* Marca */
+.bg-brand { background: var(--brand); }
+.text-brand { background: var(--brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Scrollbars discretas */
 * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }

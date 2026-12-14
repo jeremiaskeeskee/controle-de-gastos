@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { ChevronRight, ChevronsLeft, Cloud, CloudOff, Loader2, LogOut, Moon, Plus, Settings, Sun, Monitor } from 'lucide-react'
+import { ArrowLeftRight, ChartColumn, ChevronRight, ChevronsLeft, Cloud, CloudOff, Landmark, LayoutDashboard, Loader2, LogOut, Moon, PiggyBank, Plus, Repeat, Settings, Sun, Monitor, Tags, Target, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { displayName, supabase, syncStatus } from '../lib/cloud'
 import { useFeedback } from './feedback'
@@ -9,28 +9,28 @@ import type { PageId, Theme } from '../lib/types'
 import { cx, dotColor } from '../lib/cx'
 
 // O menu é dividido em grupos: o dia a dia primeiro, depois o planejamento e, por último, a organização
-const GROUPS: { title: string | null; pages: { id: PageId; icon: string; label: string }[] }[] = [
+const GROUPS: { title: string | null; pages: { id: PageId; icon: LucideIcon; label: string }[] }[] = [
   {
     title: null,
     pages: [
-      { id: 'home', icon: '🏡', label: 'Visão geral' },
-      { id: 'transactions', icon: '🧾', label: 'Transações' },
-      { id: 'report', icon: '📊', label: 'Relatório anual' },
+      { id: 'home', icon: LayoutDashboard, label: 'Visão geral' },
+      { id: 'transactions', icon: ArrowLeftRight, label: 'Transações' },
+      { id: 'report', icon: ChartColumn, label: 'Relatório anual' },
     ],
   },
   {
     title: 'Planejamento',
     pages: [
-      { id: 'recurring', icon: '🔁', label: 'Contas fixas' },
-      { id: 'budgets', icon: '🎯', label: 'Orçamentos' },
-      { id: 'goals', icon: '🌱', label: 'Metas' },
+      { id: 'recurring', icon: Repeat, label: 'Contas fixas' },
+      { id: 'budgets', icon: PiggyBank, label: 'Orçamentos' },
+      { id: 'goals', icon: Target, label: 'Metas' },
     ],
   },
   {
     title: 'Organização',
     pages: [
-      { id: 'accounts', icon: '🏦', label: 'Contas' },
-      { id: 'categories', icon: '🏷️', label: 'Categorias' },
+      { id: 'accounts', icon: Landmark, label: 'Contas' },
+      { id: 'categories', icon: Tags, label: 'Categorias' },
     ],
   },
 ]
@@ -58,7 +58,7 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
       {/* Workspace */}
       <div className="flex items-center gap-2 px-2 pt-2 pb-1">
         <button onClick={() => navigate('settings')} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-hover">
-          <span className="flex size-[22px] shrink-0 items-center justify-center rounded bg-ink text-xs font-semibold text-page">{initial}</span>
+          <span className="bg-brand flex size-[24px] shrink-0 items-center justify-center rounded-md text-xs font-bold text-white shadow-sm">{initial}</span>
           <span className="truncate font-medium text-ink">{name ? `Caderno de ${name}` : 'Meu Caderno'}</span>
         </button>
         <button onClick={onClose} className="rounded p-1 text-ink-3 opacity-100 hover:bg-hover hover:text-ink md:opacity-0 md:group-hover/side:opacity-100" aria-label="Fechar barra lateral" title="Fechar barra lateral (Ctrl+\)">
@@ -67,12 +67,10 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
       </div>
 
       <div className="px-2">
-        <button onClick={() => { ui.quickAdd(); onNavigate() }} className="flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover">
-          <span className="flex size-[22px] items-center justify-center rounded-full bg-accent text-white">
-            <Plus size={14} strokeWidth={2.5} />
-          </span>
-          <span className="flex-1 text-left font-medium text-ink">Nova transação</span>
-          <kbd className="rounded border border-line-2 px-1 text-[11px] text-ink-3">N</kbd>
+        <button onClick={() => { ui.quickAdd(); onNavigate() }} className="bg-brand flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-white shadow-[0_4px_14px_rgba(90,79,207,0.35)] transition hover:brightness-110">
+          <Plus size={16} strokeWidth={2.5} />
+          <span className="flex-1 text-left font-semibold">Nova transação</span>
+          <kbd className="rounded border border-white/30 px-1 text-[11px] text-white/80">N</kbd>
         </button>
       </div>
 
@@ -87,9 +85,9 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
                   key={p.id}
                   onClick={() => navigate(p.id, null)}
                   aria-current={active ? 'page' : undefined}
-                  className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover', active && 'bg-active font-medium text-ink')}
+                  className={cx('flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-hover', active && 'bg-accent-soft font-semibold text-accent hover:bg-accent-soft')}
                 >
-                  <span className="w-[22px] text-center text-base leading-none">{p.icon}</span>
+                  <p.icon size={17} strokeWidth={active ? 2.25 : 1.75} className={cx('mx-[2px] shrink-0', !active && 'text-ink-3')} />
                   <span className="truncate">{p.label}</span>
                 </button>
               )

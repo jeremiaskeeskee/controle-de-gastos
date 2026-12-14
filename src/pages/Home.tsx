@@ -1,10 +1,12 @@
-import { useMemo, type ReactNode } from 'react'
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus, Wallet, Clock } from 'lucide-react'
+import { useMemo } from 'react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
 import { currentMonth, greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../lib/format'
 import { byCategory, inMonth, totals } from '../lib/selectors'
-import { Callout, PageHeader, Progress, SectionTitle, Tag } from '../components/ui'
+import { Callout, Progress, SectionTitle, Tag } from '../components/ui'
+import { HelpButton } from '../components/Tour'
+import { MonthHero, SixMonths } from '../components/HomeCharts'
 import { cx } from '../lib/cx'
 import { CategoryDonut } from '../components/CategoryDonut'
 import { QuickPhrase } from '../components/QuickPhrase'
@@ -20,45 +22,37 @@ export function Home() {
   const txs = useMemo(() => inMonth(state.transactions, month), [state.transactions, month])
   const prevTxs = useMemo(() => inMonth(state.transactions, shiftMonth(month, -1)), [state.transactions, month])
   const t = totals(txs)
-  const p = totals(prevTxs)
   const cats = byCategory(txs, state.categories)
-  const totalBudget = state.categories.filter((c) => c.type === 'expense').reduce((s, c) => s + c.budget, 0)
   const name = state.settings.name.trim()
 
   const recent = [...txs].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 7)
   const overBudget = state.categories.filter((c) => c.type === 'expense' && c.budget > 0).map((c) => ({ c, spent: cats.find((x) => x.id === c.id)?.value ?? 0 })).filter((x) => x.spent > x.c.budget)
-  const delta = p.expense > 0 ? Math.round(((t.expense - p.expense) / p.expense) * 100) : null
 
   return (
     <>
-      <PageHeader
-        cover="var(--cover)"
-        icon="🏡"
-        title={`${greeting()}${name ? `, ${name}` : ''}`}
-        description={`Aqui está o resumo de ${monthLabel(month).toLowerCase()}.`}
-        help="home"
-      />
+      <div className="@container mx-auto mt-6 w-full max-w-[1100px] space-y-8 px-5 sm:px-10 md:mt-10 xl:px-24">
+        {/* Saudação */}
+        <div className="anim-rise flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium text-ink-3">{monthLabel(month)}</p>
+            <h1 className="mt-0.5 text-[28px] leading-tight font-extrabold tracking-tight md:text-[34px]">
+              {greeting()}
+              {name ? `, ${name}` : ''}
+            </h1>
+          </div>
+          <HelpButton id="home" />
+        </div>
 
-      <div className="@container mx-auto mt-8 w-full max-w-[1100px] space-y-10 px-5 sm:px-10 xl:px-24">
+        {/* O mês em um olhar: saldo grande, receitas, despesas e a linha do saldo */}
+        <div className="anim-rise" style={{ animationDelay: '40ms' }}>
+          <MonthHero month={month} txs={txs} prevTxs={prevTxs} />
+        </div>
+
         {/* O dia de hoje: contas a vencer, lançar rápido e quanto ainda dá para gastar */}
-        <div className="anim-rise space-y-3">
+        <div className="anim-rise space-y-3" style={{ animationDelay: '80ms' }}>
           <Bills />
           <QuickPhrase />
           {month === currentMonth() && <SpendToday />}
-        </div>
-
-        {/* Números principais */}
-        <div data-tour="month-stats" className="anim-rise grid grid-cols-2 gap-3 @3xl:grid-cols-4" style={{ animationDelay: '60ms' }}>
-          <Stat icon={<Wallet size={15} />} label="Saldo do mês" value={money(t.balance)} tone={t.balance >= 0 ? 'pos' : 'neg'} hint={t.income ? `${pct(t.balance, t.income)}% da renda guardada` : undefined} />
-          <Stat icon={<ArrowUpRight size={15} />} label="Receitas" value={money(t.income)} hint={(() => { const n = txs.filter((x) => x.type === "income").length; return `${n} ${n === 1 ? "entrada" : "entradas"}` })()} />
-          <Stat
-            icon={<ArrowDownRight size={15} />}
-            label="Despesas"
-            value={money(t.expense)}
-            hint={delta === null ? undefined : `${delta > 0 ? '↑' : '↓'} ${Math.abs(delta)}% vs. mês anterior`}
-            hintTone={delta === null ? undefined : delta > 0 ? 'neg' : 'pos'}
-          />
-          <Stat icon={<Clock size={15} />} label="A pagar" value={money(t.pending)} hint={totalBudget ? `${pct(t.expense, totalBudget)}% do orçamento usado` : undefined} />
         </div>
 
         {overBudget.length > 0 ? (
@@ -81,6 +75,14 @@ export function Home() {
             </Callout>
           )
         )}
+
+        {/* Evolução: receitas × despesas dos últimos 6 meses */}
+        <section data-tour="six-months" className="anim-rise" style={{ animationDelay: '100ms' }}>
+          <SectionTitle>Últimos 6 meses</SectionTitle>
+          <div className="mt-3">
+            <SixMonths month={month} all={state.transactions} onPick={(m) => ui.setMonth(m)} />
+          </div>
+        </section>
 
         {/* Receita × despesa por categoria */}
         <section data-tour="where-money" className="anim-rise" style={{ animationDelay: '120ms' }}>
@@ -151,7 +153,7 @@ export function Home() {
             </SectionTitle>
             <div className="grid gap-3 sm:grid-cols-3">
               {state.goals.slice(0, 3).map((g) => (
-                <div key={g.id} className="rounded-lg border border-line p-3.5">
+                <div key={g.id} className="rounded-xl border border-line bg-card p-4 shadow-card">
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <span className="text-lg">{g.emoji}</span>
                     <span className="truncate">{g.name}</span>
@@ -171,15 +173,3 @@ export function Home() {
   )
 }
 
-function Stat({ icon, label, value, hint, tone, hintTone }: { icon: ReactNode; label: string; value: string; hint?: string; tone?: 'pos' | 'neg'; hintTone?: 'pos' | 'neg' }) {
-  return (
-    <div className="rounded-lg border border-line p-3.5">
-      <div className="flex items-center gap-1.5 text-xs text-ink-2">
-        <span className="text-ink-3">{icon}</span>
-        {label}
-      </div>
-      <div className={cx('tnum mt-1.5 truncate text-[22px] font-semibold tracking-tight', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg')}>{value}</div>
-      {hint && <div className={cx('mt-0.5 truncate text-xs', hintTone === 'pos' ? 'text-pos' : hintTone === 'neg' ? 'text-neg' : 'text-ink-3')}>{hint}</div>}
-    </div>
-  )
-}

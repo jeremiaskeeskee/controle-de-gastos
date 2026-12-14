@@ -124,7 +124,7 @@ function Shell() {
     return () => window.removeEventListener('keydown', onKey)
   }, [setSidebar, sidebarOpen, onboarding])
 
-  const [icon, title] = TITLES[page]
+  const [, title] = TITLES[page]
   const catCrumb = page === 'transactions' && category ? catById.get(category) : null
 
   useEffect(() => {
@@ -158,7 +158,6 @@ function Shell() {
             )}
             <nav className="flex min-w-0 items-center gap-1 text-sm text-ink-2" aria-label="Você está em">
               <button onClick={() => go(page)} className="flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-hover">
-                <span>{icon}</span>
                 <span className="truncate text-ink">{title}</span>
               </button>
               {catCrumb && (

@@ -19,6 +19,11 @@ export type TourId = 'home' | 'transactions' | 'accounts' | 'goals'
 export const TOURS: Record<TourId, TourStep[]> = {
   home: [
     {
+      target: 'month-stats',
+      title: 'Seu mês em um olhar',
+      text: 'O saldo do mês, quanto entrou, quanto saiu e o que ainda falta pagar. A linha mostra como o saldo mudou dia a dia; passe o dedo ou o mouse para ver cada dia.',
+    },
+    {
       target: 'bills',
       title: 'Contas a vencer',
       text: 'Aqui aparecem as contas que vencem nos próximos dias. Quando pagar, toque em “Paga” para tirar da lista.',
@@ -34,14 +39,14 @@ export const TOURS: Record<TourId, TourStep[]> = {
       text: 'O que sobra da sua renda dividido pelos dias que faltam no mês. Se passar do valor hoje, amanhã ele se ajusta.',
     },
     {
-      target: 'month-stats',
-      title: 'Os números do mês',
-      text: 'Saldo, receitas, despesas e o que ainda falta pagar no mês escolhido.',
-    },
-    {
       target: 'month-switcher',
       title: 'Trocar de mês',
       text: 'Use as setas para ver os meses anteriores ou planejar os próximos.',
+    },
+    {
+      target: 'six-months',
+      title: 'Últimos 6 meses',
+      text: 'Compare quanto entrou e saiu em cada mês. Clique num mês para ver os detalhes dele.',
     },
     {
       target: 'where-money',

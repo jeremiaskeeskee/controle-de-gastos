@@ -82,6 +82,12 @@ describe('contas fixas', () => {
     expect(amounts).toEqual({ '2026-01': 1500, '2026-02': 1500, '2026-03': 1600 })
   })
 
+  it('definir uma data de fim apaga os lançamentos depois dela', () => {
+    const s = reducer(state(), { type: 'rec/add', rule: rule(), untilMonth: '2026-03', today: '2026-03-01', makeId })
+    const ended = reducer(s, { type: 'rec/update', id: 'r1', patch: { end: '2026-02' }, fromMonth: '2026-03' })
+    expect(ended.transactions.map((t) => t.date.slice(0, 7)).sort()).toEqual(['2026-01', '2026-02'])
+  })
+
   it('excluir a regra mantém o histórico pago como avulso', () => {
     const s = reducer(state(), { type: 'rec/add', rule: rule(), untilMonth: '2026-03', today: '2026-03-01', makeId })
     const del = reducer(s, { type: 'rec/delete', id: 'r1', removeFrom: '2026-03' })

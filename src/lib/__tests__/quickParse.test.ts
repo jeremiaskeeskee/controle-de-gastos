@@ -72,6 +72,16 @@ describe('lançamento por frase', () => {
     expect(parse('Almoço, 35 hoje!')).toMatchObject({ amount: 35, description: 'Almoço' })
   })
 
+  it('mantém as palavras de ligação no meio da descrição', () => {
+    expect(parse('conta de luz 180').description).toBe('conta de luz'.replace(/^c/, 'C'))
+    expect(parse('almoço com os amigos do trabalho 80 no crédito').description).toBe('Almoço com os amigos do trabalho')
+    expect(parse('paguei o iptu 300 no pix').description).toBe('IPTU')
+  })
+
+  it('dia que o mês passado não tem vira o último dia dele', () => {
+    expect(parse('academia 90 dia 31').date).toBe('2026-11-30')
+  })
+
   it('sem valor devolve zero', () => {
     expect(parse('netflix').amount).toBe(0)
   })

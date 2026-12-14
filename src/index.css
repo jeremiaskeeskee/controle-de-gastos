@@ -133,6 +133,8 @@ body {
     font: inherit;
   }
   .ghost-input::placeholder { color: var(--ink-3); }
+  /* Ao chegar pelo Tab (ou clicar), o campo mostra onde está o foco */
+  .ghost-input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 4px; }
 }
 
 input[type='date'].ghost-input::-webkit-calendar-picker-indicator { opacity: 0.4; cursor: pointer; }

@@ -1,6 +1,7 @@
 import type { Account, AppState, Category, Goal, Recurring, Settings, TagColor, Transaction, TxType } from './types'
 import { METHODS, TAG_COLORS } from './types'
 import { defaultAccounts, defaultCategories } from './seed'
+import { clampAmount } from './format'
 
 /* Validação defensiva: tudo que vem do localStorage ou de um backup importado
    passa por aqui. Campos inválidos recebem um valor padrão; itens irrecuperáveis são descartados. */
@@ -9,7 +10,7 @@ type Obj = Record<string, unknown>
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x)
 const str = (x: unknown, fallback = '') => (typeof x === 'string' ? x : fallback)
 const num = (x: unknown, fallback = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback)
-const money = (x: unknown) => Math.round(Math.abs(num(x)) * 100) / 100
+const money = (x: unknown) => clampAmount(num(x))
 const bool = (x: unknown, fallback = false) => (typeof x === 'boolean' ? x : fallback)
 const color = (x: unknown): TagColor => (TAG_COLORS.includes(x as TagColor) ? (x as TagColor) : 'default')
 const txType = (x: unknown): TxType => (x === 'income' ? 'income' : 'expense')

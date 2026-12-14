@@ -41,7 +41,7 @@ export function MonthHero({ month, txs, prevTxs }: { month: string; txs: Transac
         <div className="@container">
           <div className="text-sm text-white/75">Saldo de {monthLabel(month).toLowerCase()}</div>
           <div className="tnum mt-1 text-[38px] leading-none font-extrabold tracking-tight sm:text-[46px]">{money(balance)}</div>
-          <div className="mt-2 text-sm text-white/80">{t.income > 0 ? `${pct(t.balance, t.income)}% da renda guardada` : 'Lance suas receitas para ver quanto sobra'}</div>
+          <div className="mt-2 text-sm text-white/80">{t.income <= 0 ? 'Lance suas receitas para ver quanto sobra' : t.balance >= 0 ? `${pct(t.balance, t.income)}% da renda guardada` : `Gastou ${pct(-t.balance, t.income)}% a mais do que ganhou`}</div>
 
 
           <dl className="mt-5 grid gap-2 @md:grid-cols-3">

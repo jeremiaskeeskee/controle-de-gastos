@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Account, AppState, Category, Goal, Recurring, Settings, Transaction } from './types'
+import { normalize } from './quickParse'
+import { uniqueName } from './selectors'
 import { emptyState, sampleState } from './seed'
 import { currentMonth, today, uid } from './format'
 import { reducer } from './reducer'
@@ -105,11 +107,21 @@ export function StoreProvider({ initial, onboarding: startOnboarding = false, on
       duplicateTx: (id) => dispatch({ type: 'tx/duplicate', id, newId: uid() }),
       payTxs: (ids, paid, paidFrom = null) => dispatch({ type: 'tx/pay', ids, paid, paidFrom }),
       addCat: (cat) => {
+        const type = cat.type ?? 'expense'
+        // Já existe uma com esse nome? Usa ela em vez de criar outra igual
+        const same = cat.name ? state.categories.find((c) => c.type === type && normalize(c.name) === normalize(cat.name!)) : undefined
+        if (same) return same.id
         const id = uid()
-        dispatch({ type: 'cat/add', cat: { id, name: 'Nova categoria', emoji: '🏷️', color: 'default', type: 'expense', budget: 0, ...cat } })
+        const name = uniqueName(cat.name || 'Nova categoria', type, state.categories)
+        dispatch({ type: 'cat/add', cat: { id, emoji: '🏷️', color: 'default', budget: 0, ...cat, name, type } })
         return id
       },
-      updateCat: (id, patch) => dispatch({ type: 'cat/update', id, patch }),
+      updateCat: (id, patch) => {
+        const cur = state.categories.find((c) => c.id === id)
+        // Renomear para um nome que já existe vira "Mercado 2", para as duas não se confundirem
+        const fixed = patch.name && cur ? { ...patch, name: uniqueName(patch.name, patch.type ?? cur.type, state.categories, id) } : patch
+        dispatch({ type: 'cat/update', id, patch: fixed })
+      },
       deleteCat: (id) => dispatch({ type: 'cat/delete', id }),
       addGoal: (goal) => {
         const id = uid()

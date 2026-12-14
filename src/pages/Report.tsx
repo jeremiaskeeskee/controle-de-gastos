@@ -88,7 +88,7 @@ export function Report() {
         <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
           <Stat label="Receitas no ano" value={money(t.income)} />
           <Stat label="Despesas no ano" value={money(t.expense)} />
-          <Stat label="Saldo do ano" value={money(t.balance)} tone={t.balance >= 0 ? 'pos' : 'neg'} hint={t.income ? `${pct(t.balance, t.income)}% da renda sobrou` : undefined} />
+          <Stat label="Saldo do ano" value={money(t.balance)} tone={t.balance >= 0 ? 'pos' : 'neg'} hint={!t.income ? undefined : t.balance >= 0 ? `${pct(t.balance, t.income)}% da renda sobrou` : `Gastou ${pct(-t.balance, t.income)}% a mais do que ganhou`} />
           <Stat label="Gasto médio por mês" value={money(avgExpense)} hint={best ? `Melhor mês: ${monthLabel(best.m).split(' ')[0].toLowerCase()}` : undefined} />
         </div>
 

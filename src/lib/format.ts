@@ -72,6 +72,10 @@ export const greeting = () => {
  * "1.234,56" → 1234.56 · "1.500" → 1500 · "12,5" → 12.5 · "R$ 2.000" → 2000 · "12.50" → 12.5
  * Valores são sempre positivos (o tipo receita/despesa define o sinal).
  */
+/** Maior valor aceito num lançamento (R$ 9.999.999,99): evita números absurdos que quebram os gráficos */
+export const MAX_AMOUNT = 9_999_999.99
+export const clampAmount = (n: number) => Math.min(MAX_AMOUNT, Math.round(Math.abs(n) * 100) / 100)
+
 export const parseMoney = (raw: string): number => {
   let s = raw.replace(/[^\d,.]/g, '')
   if (!s) return 0
@@ -87,7 +91,7 @@ export const parseMoney = (raw: string): number => {
     if (last !== -1) s = s.slice(0, last).replace(/\./g, '') + '.' + s.slice(last + 1)
   }
   const n = parseFloat(s)
-  return Number.isFinite(n) ? Math.round(Math.abs(n) * 100) / 100 : 0
+  return Number.isFinite(n) ? clampAmount(n) : 0
 }
 
 export const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0)

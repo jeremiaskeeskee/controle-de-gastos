@@ -1,4 +1,5 @@
-import type { Category, Transaction } from './types'
+import type { Category, Transaction, TxType } from './types'
+import { normalize } from './quickParse'
 import { monthOf } from './format'
 
 export const inMonth = (txs: Transaction[], month: string) => txs.filter((t) => monthOf(t.date) === month)
@@ -26,4 +27,13 @@ export function byCategory(txs: Transaction[], cats: Category[], type: 'expense'
   return [...map.entries()]
     .map(([id, value]) => ({ id, value, cat: catById.get(id) ?? null }))
     .sort((a, b) => b.value - a.value)
+}
+
+/** "Mercado" → "Mercado 2" se já houver outra categoria do mesmo tipo com esse nome */
+export function uniqueName(name: string, type: TxType, cats: Category[], exceptId?: string): string {
+  const taken = new Set(cats.filter((c) => c.type === type && c.id !== exceptId).map((c) => normalize(c.name)))
+  if (!taken.has(normalize(name))) return name
+  let n = 2
+  while (taken.has(normalize(`${name} ${n}`))) n++
+  return `${name} ${n}`
 }

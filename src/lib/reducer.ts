@@ -137,11 +137,15 @@ export function reducer(s: AppState, a: Action): AppState {
       if (!rule) return s
       const next = { ...rule, ...a.patch }
       // Mudanças valem para os lançamentos ainda não pagos a partir de `fromMonth`; o passado fica como está
-      const transactions = s.transactions.map((t) =>
-        t.recurringId === a.id && !t.paid && monthOf(t.date) >= a.fromMonth
-          ? { ...t, description: next.description, amount: next.amount, categoryId: next.categoryId, method: next.method, accountId: next.accountId, type: next.type }
-          : t,
-      )
+      // Se ganhou uma data de fim, os lançamentos depois dela (deste mês em diante) deixam de existir
+      const afterEnd = (t: Transaction) => t.recurringId === a.id && next.end !== null && monthOf(t.date) > next.end && monthOf(t.date) >= a.fromMonth
+      const transactions = s.transactions
+        .filter((t) => !afterEnd(t))
+        .map((t) =>
+          t.recurringId === a.id && !t.paid && monthOf(t.date) >= a.fromMonth
+            ? { ...t, description: next.description, amount: next.amount, categoryId: next.categoryId, method: next.method, accountId: next.accountId, type: next.type }
+            : t,
+        )
       return { ...s, transactions, recurring: s.recurring.map((r) => (r.id === a.id ? next : r)) }
     }
     case 'rec/delete': {

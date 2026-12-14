@@ -414,6 +414,8 @@ function CalendarView({ rows }: { rows: Transaction[] }) {
     byDay.set(d, [...(byDay.get(d) ?? []), r])
   }
   const now = today()
+  // Dia aberto com todos os lançamentos (o "+2 mais")
+  const [open, setOpen] = useState<number | null>(null)
 
   return (
     <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
@@ -430,17 +432,19 @@ function CalendarView({ rows }: { rows: Transaction[] }) {
             const valid = d >= 1 && d <= dim
             const iso = valid ? `${month}-${String(d).padStart(2, '0')}` : ''
             const items = valid ? byDay.get(d) ?? [] : []
-            const spent = items.filter((x) => x.type === 'expense').reduce((s, x) => s + x.amount, 0)
+            // Saldo do dia: receitas − despesas
+            const net = items.reduce((s, x) => s + (x.type === 'income' ? x.amount : -x.amount), 0)
+            const shown = open === d ? items : items.slice(0, 3)
             return (
               <div key={i} className={cx('min-h-[112px] border-line p-1', i % 7 !== 6 && 'border-r', i < cells.length - 7 && 'border-b', !valid && 'bg-hover/40')}>
                 {valid && (
                   <>
                     <div className="mb-1 flex items-center justify-between px-1">
-                      <span className="tnum text-[11px] text-ink-3">{spent > 0 ? '−' + money(spent).replace('R$', '').trim() : ''}</span>
+                      <span className={cx('tnum text-[11px]', net > 0 ? 'text-pos' : 'text-ink-3')}>{items.length && net !== 0 ? (net > 0 ? '+' : '−') + money(Math.abs(net)).replace('R$', '').trim() : ''}</span>
                       <span className={cx('flex size-6 items-center justify-center rounded-full text-xs', iso === now ? 'bg-neg font-semibold text-white' : 'text-ink-2')}>{d}</span>
                     </div>
                     <div className="space-y-0.5">
-                      {items.slice(0, 3).map((t) => {
+                      {shown.map((t) => {
                         const c = t.categoryId ? catById.get(t.categoryId) : null
                         return (
                           <button key={t.id} onClick={() => openTx(t.id)} className="flex w-full items-center gap-1 rounded bg-card px-1.5 py-0.5 text-left text-xs shadow-[0_0_0_1px_var(--line-2)] hover:bg-hover">
@@ -449,7 +453,11 @@ function CalendarView({ rows }: { rows: Transaction[] }) {
                           </button>
                         )
                       })}
-                      {items.length > 3 && <div className="px-1.5 text-[11px] text-ink-3">+{items.length - 3} mais</div>}
+                      {items.length > 3 && (
+                        <button onClick={() => setOpen(open === d ? null : d)} className="w-full rounded px-1.5 text-left text-[11px] text-ink-3 hover:bg-hover hover:text-ink" aria-expanded={open === d}>
+                          {open === d ? 'Mostrar menos' : `+${items.length - 3} mais`}
+                        </button>
+                      )}
                     </div>
                   </>
                 )}

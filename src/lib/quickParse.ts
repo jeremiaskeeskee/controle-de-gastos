@@ -1,5 +1,5 @@
 import type { Account, Category, Method, Transaction, TxType } from './types'
-import { parseMoney, toISODate } from './format'
+import { clampAmount, parseMoney, toISODate } from './format'
 
 /* Lançamento rápido: transforma uma frase como "uber 23,50 ontem crédito" em uma transação.
    Funciona sem internet e sem IA: regras simples + o histórico da própria pessoa. */
@@ -51,7 +51,12 @@ const KEYWORDS: [RegExp, string][] = [
 ]
 
 /** Palavras que não fazem parte da descrição */
-const FILLER = new Set(['no', 'na', 'nos', 'nas', 'de', 'do', 'da', 'dos', 'das', 'com', 'em', 'reais', 'real', 'r$', 'rs', 'gastei', 'paguei', 'comprei', 'recebi', 'ganhei', 'pelo', 'pela', 'pro', 'pra', 'para', 'o', 'a', 'um', 'uma', 'e', 'por', 'via', 'cartao', 'credito', 'debito', 'pix', 'dinheiro', 'boleto', 'especie', 'transferencia', 'ted', 'doc', 'cash'])
+/** Palavras que nunca fazem parte da descrição (verbos de gasto, moeda e forma de pagamento) */
+const FILLER = new Set(['reais', 'real', 'r$', 'rs', 'gastei', 'paguei', 'comprei', 'recebi', 'ganhei', 'via', 'cartao', 'credito', 'debito', 'pix', 'dinheiro', 'boleto', 'especie', 'transferencia', 'ted', 'doc', 'cash'])
+/** Palavras de ligação: ficam no meio ("conta de luz"), mas saem das pontas ("uber no" → "uber") */
+const LINKS = new Set(['no', 'na', 'nos', 'nas', 'de', 'do', 'da', 'dos', 'das', 'com', 'em', 'pelo', 'pela', 'pro', 'pra', 'para', 'o', 'a', 'os', 'as', 'um', 'uma', 'e', 'por'])
+/** Siglas que ficam em maiúsculas na descrição */
+const ACRONYMS = new Set(['iptu', 'ipva', 'iof', 'irpf', 'inss', 'fgts', 'mei', 'cdb', 'lci', 'lca', 'tv', 'gnv', 'sus', 'cnh', 'dpvat', 'pis'])
 
 const WEEKDAYS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado']
 
@@ -87,7 +92,9 @@ function takeDate(text: string, todayISO: string): { date: string; rest: string 
         const thisMonth = new Date(y, mo - 1, day)
         if (thisMonth.getMonth() !== mo - 1) return null
         const iso = toISODate(thisMonth)
-        return iso <= todayISO ? iso : toISODate(new Date(y, mo - 2, day))
+        if (iso <= todayISO) return iso
+        // Ainda não chegou: mês passado (se ele não tem esse dia, o último dia dele, ex.: 31 → 30/11)
+        return toISODate(new Date(y, mo - 2, Math.min(day, new Date(y, mo - 1, 0).getDate())))
       },
     ],
     [
@@ -123,7 +130,7 @@ function takeAmount(text: string): { amount: number; installments: number | null
   const m = rest.match(/(?:r\$\s*)?(\d+(?:[.,]\d+)*)(\s*k\b)?/)
   if (!m) return { amount: 0, installments, rest }
   const amount = parseMoney(m[1]) * (m[2] ? 1000 : 1)
-  return { amount: Math.round(amount * 100) / 100, installments, rest: rest.replace(m[0], ' ') }
+  return { amount: clampAmount(amount), installments, rest: rest.replace(m[0], ' ') }
 }
 
 /** Categoria mais usada em lançamentos passados com a mesma descrição */
@@ -182,12 +189,19 @@ export function parseQuick(input: string, ctx: { categories: Category[]; account
     .replace(/[+]/g, ' ')
     .split(/\s+/)
     .filter((w) => w && !FILLER.has(w))
-  // Mantém a grafia original (com acentos) buscando as palavras no texto digitado
+  while (words.length && LINKS.has(words[0])) words.shift()
+  while (words.length && LINKS.has(words[words.length - 1])) words.pop()
+  // Mantém a grafia original (com acentos), percorrendo o texto digitado na mesma ordem
   const clean = (w: string) => normalize(w).replace(/[.,!?;:()"']/g, '')
-  const original = input
-    .split(/\s+/)
-    .map((w) => w.replace(/[.,!?;:()"']+$/g, ''))
-    .filter((w) => w && words.includes(clean(w)))
+  const original: string[] = []
+  let j = 0
+  for (const raw of input.split(/\s+/)) {
+    const w = raw.replace(/^[+("']+|[.,!?;:()"']+$/g, '')
+    if (w && j < words.length && clean(w) === words[j]) {
+      original.push(ACRONYMS.has(words[j]) ? w.toUpperCase() : w)
+      j++
+    }
+  }
   let description = original.join(' ').trim()
   description = description.charAt(0).toUpperCase() + description.slice(1)
 

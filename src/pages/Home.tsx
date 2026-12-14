@@ -148,7 +148,8 @@ export function Home() {
               Metas
             </SectionTitle>
             <div className="grid gap-3 sm:grid-cols-3">
-              {state.goals.slice(0, 3).map((g) => (
+              {/* As 3 mais adiantadas (as com dinheiro guardado aparecem primeiro) */}
+              {[...state.goals].sort((a, b) => (b.target ? b.saved / b.target : 0) - (a.target ? a.saved / a.target : 0)).slice(0, 3).map((g) => (
                 <div key={g.id} className="rounded-xl border border-line bg-card p-4 shadow-card">
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <span className="text-lg">{g.emoji}</span>

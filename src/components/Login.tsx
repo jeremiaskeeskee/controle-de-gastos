@@ -2,15 +2,32 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, Eye, EyeOff, Loader2, Mail } from 'lucide-react'
 import { appUrl, authErrorMessage, supabase } from '../lib/cloud'
 import { useAuth } from '../lib/auth'
+import { Showcase } from './Showcase'
 import { cx } from '../lib/cx'
 
 type Mode = 'signin' | 'signup' | 'forgot'
 
-/** Moldura das telas de acesso: fundo do caderno + cartão central */
-export function AuthFrame({ children }: { children: ReactNode }) {
+/**
+ * Moldura das telas de acesso: fundo do caderno + cartão.
+ * Com `aside`, vira tela dividida: apresentação do app à esquerda e o cartão à direita
+ * (no celular, a apresentação fica em cima).
+ */
+export function AuthFrame({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  const card = <div className="anim-rise w-full max-w-[400px] rounded-2xl bg-pop p-7 shadow-pop sm:p-8">{children}</div>
+  if (!aside)
+    return (
+      <div className="flex min-h-full items-center justify-center overflow-y-auto px-5 py-10" style={{ background: 'var(--cover)' }}>
+        {card}
+      </div>
+    )
   return (
-    <div className="flex min-h-full items-center justify-center overflow-y-auto px-5 py-10" style={{ background: 'var(--cover)' }}>
-      <div className="anim-rise w-full max-w-[400px] rounded-2xl bg-pop p-7 shadow-pop sm:p-8">{children}</div>
+    <div className="h-full overflow-y-auto" style={{ background: 'var(--cover)' }}>
+      <div className="mx-auto grid min-h-full w-full max-w-[1200px] items-center gap-10 px-5 py-8 sm:px-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16 lg:py-8">
+        <div className="anim-rise">{aside}</div>
+        <div id="entrar" className="flex scroll-mt-4 justify-center lg:block">
+          {card}
+        </div>
+      </div>
     </div>
   )
 }
@@ -108,8 +125,13 @@ export function Login() {
     )
 
   return (
-    <AuthFrame>
-      <Brand subtitle={mode === 'signup' ? 'Crie sua conta e organize seu dinheiro.' : mode === 'forgot' ? 'Vamos criar uma nova senha.' : 'Entre para ver seu caderno.'} />
+    <AuthFrame aside={<Showcase />}>
+      <div>
+        <h2 className="text-xl font-bold tracking-tight">{mode === 'signup' ? 'Crie sua conta grátis' : mode === 'forgot' ? 'Esqueceu a senha?' : 'Entrar no seu caderno'}</h2>
+        <p className="mt-1 text-sm text-ink-2">
+          {mode === 'signup' ? 'Leva menos de um minuto e é grátis.' : mode === 'forgot' ? 'Vamos criar uma nova senha.' : 'Seus dados ficam salvos e sincronizados entre celular e computador.'}
+        </p>
+      </div>
 
       {mode !== 'forgot' && (
         <>
@@ -197,10 +219,10 @@ export function Login() {
       </p>
 
       <div className="mt-6 border-t border-line pt-5 text-center">
-        <button onClick={startGuest} className="text-sm text-ink-2 hover:text-ink hover:underline">
-          👀 Só quero ver uma demonstração
+        <button onClick={startGuest} className="h-10 w-full rounded-lg border border-line-2 text-sm font-medium hover:bg-hover">
+          👀 Ver demonstração sem criar conta
         </button>
-        <p className="mt-1 text-xs text-ink-3">Dados de exemplo, sem criar conta. Nada é salvo.</p>
+        <p className="mt-1.5 text-xs text-ink-3">Com dados de exemplo. Nada é salvo.</p>
         <a href="./privacidade.html" className="mt-4 inline-block text-xs text-ink-3 hover:text-ink hover:underline">
           Política de privacidade
         </a>

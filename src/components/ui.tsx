@@ -8,7 +8,7 @@ import type { TourId } from '../lib/tours'
 import { cx, dotColor } from '../lib/cx'
 
 
-/* ---------- Tag (como os "select" do Notion) ---------- */
+/* ---------- Tag: etiqueta colorida (categorias, status) ---------- */
 export function Tag({ color = 'default', children, onRemove, className }: { color?: TagColor; children: ReactNode; onRemove?: () => void; className?: string }) {
   return (
     <span
@@ -119,7 +119,7 @@ export function MenuItem({ icon, children, onClick, danger, active, right }: { i
 export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="px-2 pt-2 pb-1 text-xs font-medium text-ink-3">{children}</div>
 export const MenuSep = () => <div className="my-1 h-px bg-line" />
 
-/* ---------- Checkbox estilo Notion ---------- */
+/* ---------- Checkbox ---------- */
 export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
     <button
@@ -290,7 +290,7 @@ export function Modal({ open, onClose, children, width = 520 }: { open: boolean;
   )
 }
 
-/* ---------- Cabeçalho de página estilo Notion ---------- */
+/* ---------- Cabeçalho de página: ícone, título, descrição e ações ---------- */
 export function PageHeader({ icon, title, description, cover, actions, help }: { icon: string; title: string; description?: ReactNode; cover?: string; actions?: ReactNode; help?: TourId }) {
   return (
     <div className="anim-rise">

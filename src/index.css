@@ -106,7 +106,7 @@ body {
 /* Scrollbars discretas */
 * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 
-/* Inputs "invisíveis", como no Notion (em layer para não sobrescrever text-* do Tailwind) */
+/* Inputs "invisíveis": parecem texto até receber foco (em layer para não sobrescrever text-* do Tailwind) */
 @layer components {
   .ghost-input {
     background: transparent;

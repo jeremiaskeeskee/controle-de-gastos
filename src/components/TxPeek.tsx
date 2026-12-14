@@ -25,7 +25,7 @@ function Prop({ icon, label, children, editable = true }: { icon: ReactNode; lab
   )
 }
 
-/** Painel lateral "abrir como página lateral" do Notion */
+/** Painel lateral com todos os detalhes de uma transação */
 export function TxPeek({ id }: { id: string }) {
   const { state, updateTx, duplicateTx, catById } = useStore()
   const { openTx, go } = useUI()

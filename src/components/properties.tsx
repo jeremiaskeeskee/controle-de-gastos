@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { METHODS, METHOD_COLOR, type Method, type TxType } from '../lib/types'
-import { money, parseMoney } from '../lib/format'
+import { money, parseMoney, toMoneyInput } from '../lib/format'
 import { MenuItem, MenuLabel, MenuSep, Popover, Tag } from './ui'
 import { cx } from '../lib/cx'
 
@@ -172,7 +172,7 @@ export const TypeTag = ({ type }: { type: TxType }) => (type === 'income' ? <Tag
 
 /** Valor monetário editável */
 export function AmountInput({ value, type, onCommit, className, autoFocus }: { value: number; type: TxType; onCommit: (n: number) => void; className?: string; autoFocus?: boolean }) {
-  const toRaw = (n: number) => (n ? String(n).replace('.', ',') : '')
+  const toRaw = (n: number) => (n ? toMoneyInput(n) : '')
   const [editing, setEditing] = useState(!!autoFocus)
   const [raw, setRaw] = useState(() => toRaw(value))
   const startEdit = () => {
@@ -182,7 +182,7 @@ export function AmountInput({ value, type, onCommit, className, autoFocus }: { v
 
   if (!editing)
     return (
-      <button onClick={startEdit} className={cx('tnum flex min-h-[30px] w-full items-center justify-end rounded px-2 hover:bg-hover', type === 'income' ? 'text-pos' : 'text-ink', className)}>
+      <button onClick={startEdit} onFocus={startEdit} className={cx('tnum flex min-h-[30px] w-full items-center justify-end rounded px-2 hover:bg-hover', type === 'income' ? 'text-pos' : 'text-ink', className)}>
         {value ? (type === 'income' ? '+ ' : '') + money(value) : <span className="text-ink-3">R$ 0,00</span>}
       </button>
     )

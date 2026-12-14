@@ -88,11 +88,14 @@ export function subscriptions(state: AppState, todayISO: string): Subscription[]
  */
 export function categoryMonthlyAverage(txs: Transaction[], categoryId: string, todayISO: string, months = 3, variableOnly = false): number {
   const thisMonth = monthOf(todayISO)
-  const window = new Set(Array.from({ length: months }, (_, i) => shiftMonth(thisMonth, -(i + 1))))
+  // Só conta os meses anteriores em que a pessoa já usava o app; quem está começando usa o mês atual
+  const used = new Set(txs.map((t) => monthOf(t.date)))
+  const previous = Array.from({ length: months }, (_, i) => shiftMonth(thisMonth, -(i + 1))).filter((m) => used.has(m))
+  const window = new Set(previous.length ? previous : [thisMonth])
   const total = txs
     .filter((t) => t.type === 'expense' && t.categoryId === categoryId && window.has(monthOf(t.date)) && !(variableOnly && (t.recurringId || t.installment || t.goalId)))
     .reduce((s, t) => s + t.amount, 0)
-  return round2(total / months)
+  return round2(total / window.size)
 }
 
 /** Quanto, em média, a pessoa guardou por mês nesta meta (últimos 3 meses, incluindo o atual) */

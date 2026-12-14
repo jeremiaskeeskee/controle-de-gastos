@@ -37,14 +37,14 @@ export function MonthHero({ month, txs, prevTxs }: { month: string; txs: Transac
       {/* Brilho decorativo */}
       <div className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
 
-      <div className="relative grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @3xl:items-end">
-        <div>
+      <div className="relative grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @4xl:items-end">
+        <div className="@container">
           <div className="text-sm text-white/75">Saldo de {monthLabel(month).toLowerCase()}</div>
           <div className="tnum mt-1 text-[38px] leading-none font-extrabold tracking-tight sm:text-[46px]">{money(balance)}</div>
           <div className="mt-2 text-sm text-white/80">{t.income > 0 ? `${pct(t.balance, t.income)}% da renda guardada` : 'Lance suas receitas para ver quanto sobra'}</div>
 
 
-          <dl className="mt-5 grid gap-2 sm:grid-cols-3">
+          <dl className="mt-5 grid gap-2 @md:grid-cols-3">
             <Metric icon={<ArrowUpRight size={14} />} label="Receitas" value={money(t.income)} />
             <Metric icon={<ArrowDownRight size={14} />} label="Despesas" value={money(t.expense)} hint={delta === null ? undefined : `${delta > 0 ? '↑' : '↓'} ${Math.abs(delta)}% vs. mês anterior`} />
             <Metric icon={<Clock size={14} />} label="A pagar" value={money(t.pending)} />
@@ -93,13 +93,13 @@ export function MonthHero({ month, txs, prevTxs }: { month: string; txs: Transac
 
 function Metric({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
   return (
-    <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-white/12 px-3 py-2 backdrop-blur-sm sm:block sm:py-2.5">
+    <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-white/12 px-3 py-2 backdrop-blur-sm @md:block @md:py-2.5">
       <dt className="flex items-center gap-1 text-xs text-white/75">
         {icon}
         {label}
       </dt>
-      <dd className="tnum mt-0.5 truncate text-[15px] font-bold sm:text-base">{value}</dd>
-      {hint && <dd className="mt-0.5 hidden truncate text-[11px] text-white/70 sm:block">{hint}</dd>}
+      <dd className="tnum mt-0.5 truncate text-[15px] font-bold @md:text-base">{value}</dd>
+      {hint && <dd className="mt-0.5 hidden truncate text-[11px] text-white/70 @md:block">{hint}</dd>}
     </div>
   )
 }

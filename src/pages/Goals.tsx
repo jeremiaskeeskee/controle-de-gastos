@@ -243,7 +243,7 @@ function WhatIf({ goal }: { goal: Goal }) {
       {open && (
         <div className="anim-fade space-y-2.5 border-t border-line px-2.5 pt-2 pb-3 text-xs">
           {options.length === 0 ? (
-            <p className="text-ink-3">Lance alguns gastos para simular (usamos a média dos últimos 3 meses).</p>
+            <p className="text-ink-3">Lance alguns gastos para simular (usamos a média dos últimos meses).</p>
           ) : (
             <>
               <label className="block">

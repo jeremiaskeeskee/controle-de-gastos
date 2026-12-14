@@ -184,7 +184,7 @@ function ViewTab({ active, onClick, icon, children }: { active: boolean; onClick
 
 /* ================= TABELA ================= */
 
-const COLS = 'grid-cols-[minmax(220px,2.2fr)_130px_minmax(150px,1.2fr)_110px_minmax(140px,1fr)_56px_36px]'
+const COLS = 'grid-cols-[minmax(180px,2.2fr)_120px_minmax(130px,1.2fr)_100px_minmax(120px,1fr)_72px_36px]'
 
 function TableView({
   rows,
@@ -213,7 +213,7 @@ function TableView({
 
   return (
     <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
-      <div className="min-w-[860px] text-sm">
+      <div className="min-w-[760px] text-sm">
         <div className={cx('grid border-y border-line', COLS)}>
           {head('description', <Type size={14} />, 'Descrição')}
           {head('amount', <Hash size={14} />, 'Valor', true)}

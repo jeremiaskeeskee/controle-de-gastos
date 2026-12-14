@@ -109,6 +109,9 @@ export interface Account {
   /** Preenchidos quando a conta é um cartão de crédito: dia em que a fatura fecha e dia em que vence */
   closingDay?: number | null
   dueDay?: number | null
+  /** Dias guardados quando o cartão vira conta comum, para voltar com eles se virar cartão de novo */
+  savedClosingDay?: number | null
+  savedDueDay?: number | null
 }
 
 export interface Goal {

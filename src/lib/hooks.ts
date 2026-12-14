@@ -41,7 +41,16 @@ export function useCountUp(value: number, duration = 650) {
       if (k < 1) raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    // Com a aba em segundo plano o navegador pausa a animação: garante que o número termina no valor certo
+    const done = setTimeout(() => {
+      cancelAnimationFrame(raf)
+      from.current = value
+      setShown(value)
+    }, duration + 100)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(done)
+    }
   }, [value, duration, reduced])
 
   return reduced ? value : Math.round(shown * 100) / 100

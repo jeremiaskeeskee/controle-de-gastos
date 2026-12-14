@@ -72,7 +72,7 @@ function CatCard({ c, stat, delay }: { c: Category; stat?: { month: number; coun
         <div className="mt-2 flex items-center justify-between text-sm text-ink-2">
           <span className="tnum">{money(stat?.month ?? 0)} <span className="text-ink-3">este mês</span></span>
           <button onClick={() => ui.go('transactions', { category: c.id })} className="flex items-center gap-1 text-xs text-ink-3 hover:text-ink">
-            {stat?.count ?? 0} itens <ArrowRight size={12} />
+            {stat?.count ?? 0} {(stat?.count ?? 0) === 1 ? 'item' : 'itens'} <ArrowRight size={12} />
           </button>
         </div>
       </div>

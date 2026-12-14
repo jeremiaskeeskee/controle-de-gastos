@@ -90,6 +90,14 @@ describe('simulador de metas', () => {
     expect(categoryMonthlyAverage(txs, 'c-rest', TODAY)).toBe(350)
     expect(goalMonthlyPace(txs, 'g', TODAY)).toBe(200)
   })
+  it('ignora meses em que o app ainda não era usado', () => {
+    const txs = [tx({ categoryId: 'c-rest', amount: 300, date: '2026-11-10' }), tx({ categoryId: 'c-rest', amount: 999, date: '2026-12-10' })]
+    expect(categoryMonthlyAverage(txs, 'c-rest', TODAY)).toBe(300)
+  })
+  it('quem está começando usa o mês atual', () => {
+    const txs = [tx({ categoryId: 'c-rest', amount: 120, date: '2026-12-02' })]
+    expect(categoryMonthlyAverage(txs, 'c-rest', TODAY)).toBe(120)
+  })
   it('conta os meses até a meta', () => {
     expect(monthsToGoal(1000, 300)).toBe(4)
     expect(monthsToGoal(900, 300)).toBe(3)

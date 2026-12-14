@@ -91,3 +91,6 @@ export const parseMoney = (raw: string): number => {
 }
 
 export const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0)
+
+/** Valor para um campo de digitar: 600 → "600", 23.5 → "23,50" */
+export const toMoneyInput = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','))

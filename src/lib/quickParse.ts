@@ -227,7 +227,8 @@ export function fillDefaults(p: ParsedTx, ctx: { accounts: Account[]; history: T
   const key = normalize(p.description)
   const last = key ? ctx.history.filter((t) => normalize(t.description) === key).sort((a, b) => b.date.localeCompare(a.date))[0] : undefined
   const chosen = p.accountId ? ctx.accounts.find((a) => a.id === p.accountId) : undefined
-  const method: Method = p.method ?? (chosen && isCardAcc(chosen) ? 'Cartão de crédito' : (last?.method ?? 'Pix'))
+  // Parcelado quase sempre é no cartão de crédito
+  const method: Method = p.method ?? (chosen && isCardAcc(chosen) ? 'Cartão de crédito' : p.installments && p.installments > 1 ? 'Cartão de crédito' : (last?.method ?? 'Pix'))
   let accountId = p.accountId
   if (!accountId) {
     const card = ctx.accounts.find(isCardAcc)

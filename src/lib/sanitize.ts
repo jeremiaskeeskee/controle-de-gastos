@@ -75,7 +75,7 @@ function account(o: Obj): Account | null {
   const closingDay = day(o.closingDay)
   const dueDay = day(o.dueDay)
   const card = closingDay !== null && dueDay !== null
-  return { id: str(o.id), name: str(o.name, 'Conta'), emoji: str(o.emoji, '🏦'), color: color(o.color), initial: Math.round(num(o.initial) * 100) / 100, closingDay: card ? closingDay : null, dueDay: card ? dueDay : null }
+  return { id: str(o.id), name: str(o.name, 'Conta'), emoji: str(o.emoji, '🏦'), color: color(o.color), initial: Math.round(num(o.initial) * 100) / 100, closingDay: card ? closingDay : null, dueDay: card ? dueDay : null, savedClosingDay: day(o.savedClosingDay), savedDueDay: day(o.savedDueDay) }
 }
 
 function settings(o: unknown): Settings {

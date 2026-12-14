@@ -3,7 +3,7 @@ import { Zap } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { METHODS, type Method, type TxType } from '../lib/types'
 import type { QuickPreset } from '../lib/ui-context'
-import { currentMonth, dayLabel, money, monthLabel, monthOf, parseMoney, pct, today, uid } from '../lib/format'
+import { currentMonth, dayLabel, money, monthLabel, monthOf, parseMoney, pct, toMoneyInput, today, uid } from '../lib/format'
 import { splitInstallments } from '../lib/recurring'
 import { invoiceFor, isCard } from '../lib/cards'
 import { workTime } from '../lib/insights'
@@ -46,7 +46,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
     const ctx = { categories: state.categories, accounts: state.accounts, history: state.transactions, today: today() }
     const p = fillDefaults(parseQuick(text, ctx), ctx)
     setType(p.type)
-    setAmount(p.amount ? String(p.amount).replace('.', ',') : '')
+    setAmount(p.amount ? toMoneyInput(p.amount) : '')
     setDesc(p.description)
     setDate(p.date)
     setCat(p.categoryId)
@@ -179,7 +179,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
             date={date}
             value={perMonth}
             onFill={(v, d) => {
-              setAmount(String(v).replace('.', ','))
+              setAmount(toMoneyInput(v))
               if (d && !desc.trim()) setDesc(d)
             }}
           />

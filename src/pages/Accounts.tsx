@@ -154,7 +154,7 @@ function AccountCard({ a, stats }: { a: Account; stats: { balance: number; pendi
               icon={<CreditCard size={15} />}
               onClick={() => {
                 setMenu('none')
-                updateAccount(a.id, { closingDay: 1, dueDay: 10 })
+                updateAccount(a.id, { closingDay: a.savedClosingDay ?? 1, dueDay: a.savedDueDay ?? 10 })
               }}
             >
               É um cartão de crédito
@@ -299,7 +299,7 @@ function CreditCardCard({ card }: { card: Card }) {
               icon={<CreditCard size={15} />}
               onClick={() => {
                 setMenu('none')
-                updateAccount(card.id, { closingDay: null, dueDay: null })
+                updateAccount(card.id, { closingDay: null, dueDay: null, savedClosingDay: card.closingDay, savedDueDay: card.dueDay })
               }}
             >
               Não é cartão de crédito

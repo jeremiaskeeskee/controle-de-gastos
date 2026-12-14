@@ -201,6 +201,9 @@ export function Login() {
           👀 Só quero ver uma demonstração
         </button>
         <p className="mt-1 text-xs text-ink-3">Dados de exemplo, sem criar conta. Nada é salvo.</p>
+        <a href="./privacidade.html" className="mt-4 inline-block text-xs text-ink-3 hover:text-ink hover:underline">
+          Política de privacidade
+        </a>
       </div>
     </AuthFrame>
   )

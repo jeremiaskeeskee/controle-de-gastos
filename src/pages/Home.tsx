@@ -6,7 +6,7 @@ import { greeting, money, monthLabel, pct, relativeDay, shiftMonth } from '../li
 import { byCategory, inMonth, totals } from '../lib/selectors'
 import { Callout, Progress, SectionTitle, Tag } from '../components/ui'
 import { HelpButton } from '../components/Tour'
-import { MonthHero, SixMonths } from '../components/HomeCharts'
+import { MonthHero } from '../components/HomeCharts'
 import { cx } from '../lib/cx'
 import { CategoryDonut } from '../components/CategoryDonut'
 import { QuickPhrase } from '../components/QuickPhrase'
@@ -45,6 +45,12 @@ export function Home() {
         {/* O mês em um olhar: saldo grande, receitas, despesas e a linha do saldo */}
         <div className="anim-rise" style={{ animationDelay: '40ms' }}>
           <MonthHero month={month} txs={txs} prevTxs={prevTxs} />
+          {/* A comparação entre meses fica no Relatório anual */}
+          <div className="mt-2 flex justify-end">
+            <button onClick={() => ui.go('report')} className="flex items-center gap-0.5 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-hover hover:text-ink">
+              Comparar com outros meses <ChevronRight size={15} />
+            </button>
+          </div>
         </div>
 
         {/* O dia de hoje: contas a vencer e lançar rápido */}
@@ -73,14 +79,6 @@ export function Home() {
             </Callout>
           )
         )}
-
-        {/* Evolução: receitas × despesas dos últimos 6 meses */}
-        <section data-tour="six-months" className="anim-rise" style={{ animationDelay: '100ms' }}>
-          <SectionTitle>Últimos 6 meses</SectionTitle>
-          <div className="mt-3">
-            <SixMonths month={month} all={state.transactions} onPick={(m) => ui.setMonth(m)} />
-          </div>
-        </section>
 
         {/* Receita × despesa por categoria */}
         <section data-tour="where-money" className="anim-rise" style={{ animationDelay: '120ms' }}>

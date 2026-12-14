@@ -39,11 +39,6 @@ export const TOURS: Record<TourId, TourStep[]> = {
       text: 'Use as setas para ver os meses anteriores ou planejar os próximos.',
     },
     {
-      target: 'six-months',
-      title: 'Últimos 6 meses',
-      text: 'Compare quanto entrou e saiu em cada mês. Clique num mês para ver os detalhes dele.',
-    },
-    {
       target: 'where-money',
       title: 'Para onde foi o dinheiro',
       text: 'Clique numa categoria para ver só as transações dela.',

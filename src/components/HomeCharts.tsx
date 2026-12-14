@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowDownRight, ArrowUpRight, Clock } from 'lucide-react'
 import type { Transaction } from '../lib/types'
-import { currentMonth, daysInMonth, money, monthLabel, monthShort, pct, shiftMonth, today } from '../lib/format'
-import { inMonth, totals } from '../lib/selectors'
+import { currentMonth, daysInMonth, money, monthLabel, pct, today } from '../lib/format'
+import { totals } from '../lib/selectors'
 import { useCountUp, useReducedMotion } from '../lib/hooks'
 
 /* ================= Destaque do mês (saldo + linha do saldo dia a dia) ================= */
@@ -100,108 +100,6 @@ function Metric({ icon, label, value, hint }: { icon: React.ReactNode; label: st
       </dt>
       <dd className="tnum mt-0.5 truncate text-[15px] font-bold sm:text-base">{value}</dd>
       {hint && <dd className="mt-0.5 hidden truncate text-[11px] text-white/70 sm:block">{hint}</dd>}
-    </div>
-  )
-}
-
-/* ================= Receitas × despesas dos últimos 6 meses ================= */
-
-const short = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(Math.round(n)))
-
-export function SixMonths({ month, all, onPick }: { month: string; all: Transaction[]; onPick: (month: string) => void }) {
-  const reduced = useReducedMotion()
-  const data = useMemo(
-    () =>
-      Array.from({ length: 6 }, (_, i) => {
-        const m = shiftMonth(month, i - 5)
-        const t = totals(inMonth(all, m))
-        return { month: m, label: monthShort(m), income: t.income, expense: t.expense }
-      }),
-    [all, month],
-  )
-  const withData = data.filter((d) => d.income || d.expense)
-  const avgExpense = withData.length ? withData.reduce((s, d) => s + d.expense, 0) / withData.length : 0
-  const best = [...withData].sort((a, b) => b.income - b.expense - (a.income - a.expense))[0]
-
-  return (
-    <div className="rounded-xl border border-line bg-card p-4 shadow-card sm:p-5">
-      {/* Legenda: duas séries, cada uma com cor e nome */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-2">
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm" style={{ background: 'var(--chart-in)' }} /> Receitas
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm" style={{ background: 'var(--chart-out)' }} /> Despesas
-        </span>
-        <span className="ml-auto text-ink-3">Clique num mês para abrir</span>
-      </div>
-
-      <div className="mt-3 h-[200px]" aria-hidden="true">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} barGap={2} barCategoryGap="28%" margin={{ top: 4, right: 0, bottom: 0, left: 0 }} onClick={(e) => e?.activeLabel && onPick(data.find((d) => d.label === e.activeLabel)!.month)}>
-            <CartesianGrid vertical={false} stroke="var(--line)" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: 'var(--ink-2)', fontSize: 12 }} />
-            <YAxis tickLine={false} axisLine={false} width={44} tick={{ fill: 'var(--ink-3)', fontSize: 11 }} tickFormatter={short} />
-            <Tooltip
-              cursor={{ fill: 'var(--hover)' }}
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null
-                const d = payload[0].payload as (typeof data)[number]
-                return (
-                  <div className="rounded-lg bg-pop px-3 py-2 text-xs shadow-pop">
-                    <div className="mb-1 font-semibold">{monthLabel(d.month)}</div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-sm" style={{ background: 'var(--chart-in)' }} /> Receitas <span className="tnum ml-auto pl-3 font-medium">{money(d.income)}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-sm" style={{ background: 'var(--chart-out)' }} /> Despesas <span className="tnum ml-auto pl-3 font-medium">{money(d.expense)}</span>
-                    </div>
-                    <div className="mt-1 border-t border-line pt-1 text-ink-2">
-                      Sobrou <span className="tnum font-medium text-ink">{money(d.income - d.expense)}</span>
-                    </div>
-                  </div>
-                )
-              }}
-            />
-            <Bar dataKey="income" name="Receitas" fill="var(--chart-in)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={!reduced} className="cursor-pointer" />
-            <Bar dataKey="expense" name="Despesas" fill="var(--chart-out)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={!reduced} className="cursor-pointer" />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      {withData.length > 0 && (
-        <p className="mt-3 text-sm text-ink-2">
-          Você gasta em média <strong className="tnum text-ink">{money(avgExpense)}</strong> por mês
-          {best && best.income - best.expense > 0 && (
-            <>
-              {' '}
-              e o mês em que mais sobrou foi <strong className="text-ink">{monthLabel(best.month).toLowerCase()}</strong> ({money(best.income - best.expense)}).
-            </>
-          )}
-          {!(best && best.income - best.expense > 0) && '.'}
-        </p>
-      )}
-
-      {/* Versão em tabela para leitores de tela */}
-      <table className="sr-only">
-        <caption>Receitas e despesas dos últimos 6 meses</caption>
-        <thead>
-          <tr>
-            <th>Mês</th>
-            <th>Receitas</th>
-            <th>Despesas</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.month}>
-              <td>{monthLabel(d.month)}</td>
-              <td>{money(d.income)}</td>
-              <td>{money(d.expense)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   )
 }

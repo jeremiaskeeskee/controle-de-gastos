@@ -70,12 +70,13 @@ export function Transactions() {
               ? `Entradas e saídas da conta ${acc.name} em ${monthLabel(ui.month).toLowerCase()}.`
               : 'Seu banco de dados de gastos e receitas. Clique em qualquer célula para editar.'
         }
+        help="transactions"
       />
 
       <div className="mx-auto mt-6 w-full max-w-[1100px] px-5 sm:px-10 xl:px-24">
         {/* Abas de visualização + barra de ferramentas */}
         <div className="flex flex-wrap items-center gap-y-2 border-b border-line">
-          <div className="flex gap-0.5">
+          <div data-tour="tx-views" className="flex gap-0.5">
             <ViewTab active={view === 'table'} onClick={() => changeView('table')} icon={<Table2 size={15} />}>
               Tabela
             </ViewTab>
@@ -88,6 +89,7 @@ export function Transactions() {
           </div>
 
           <div className="ml-auto flex items-center gap-1 pb-1.5">
+            <div data-tour="tx-filters" className="flex items-center gap-1">
             <div className="flex rounded-md bg-hover p-0.5 text-xs">
               {(['all', 'expense', 'income'] as const).map((k) => (
                 <button key={k} onClick={() => setTypeFilter(k)} className={cx('rounded px-2 py-1', typeFilter === k ? 'bg-page text-ink shadow-sm' : 'text-ink-2 hover:text-ink')}>
@@ -110,7 +112,8 @@ export function Transactions() {
                 />
               )}
             </div>
-            <button onClick={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, accountId: ui.accountFilter ?? undefined, type: cat?.type })} className="flex h-7 items-center gap-1 rounded-md bg-accent pr-2.5 pl-2 text-sm font-medium text-white hover:brightness-110">
+            </div>
+            <button data-tour="tx-new" onClick={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, accountId: ui.accountFilter ?? undefined, type: cat?.type })} className="flex h-7 items-center gap-1 rounded-md bg-accent pr-2.5 pl-2 text-sm font-medium text-white hover:brightness-110">
               <Plus size={15} strokeWidth={2.5} /> Nova
             </button>
           </div>
@@ -137,7 +140,7 @@ export function Transactions() {
           </div>
         )}
 
-        <div className="mt-2">
+        <div data-tour="tx-list" className="mt-2">
           {view === 'table' && isPhone && <MobileList rows={rows} onNew={() => ui.quickAdd({ categoryId: ui.categoryFilter ?? undefined, accountId: ui.accountFilter ?? undefined, type: cat?.type })} />}
           {view === 'table' && !isPhone && <TableView rows={rows} sort={sort} setSort={setSort} focusId={focusId} onNew={() => newRow()} />}
           {view === 'board' && <BoardView rows={rows} onNew={(categoryId) => newRow({ categoryId })} />}
@@ -145,7 +148,7 @@ export function Transactions() {
         </div>
 
         {/* Rodapé de cálculo */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2">
+        <div data-tour="tx-totals" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2">
           <span>
             <span className="text-ink-3">Contagem</span> <span className="tnum text-ink">{rows.length}</span>
           </span>

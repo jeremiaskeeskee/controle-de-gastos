@@ -42,9 +42,9 @@ export function Accounts() {
 
   return (
     <>
-      <PageHeader icon="🏦" title="Contas" description="Onde está o seu dinheiro: conta corrente, poupança, carteira… O saldo considera só o que já foi pago ou recebido." />
+      <PageHeader icon="🏦" title="Contas" description="Onde está o seu dinheiro: conta corrente, poupança, carteira… O saldo considera só o que já foi pago ou recebido." help="accounts" />
       <div className="mx-auto mt-8 w-full max-w-[1100px] space-y-6 px-5 sm:px-10 xl:px-24">
-        <div className="flex flex-wrap items-end gap-x-10 gap-y-3 rounded-lg border border-line p-5">
+        <div data-tour="acc-total" className="flex flex-wrap items-end gap-x-10 gap-y-3 rounded-lg border border-line p-5">
           <div>
             <div className="text-xs text-ink-2">Patrimônio em contas</div>
             <div className={cx('tnum mt-1 text-[30px] font-semibold tracking-tight', total < 0 && 'text-neg')}>{money(total)}</div>
@@ -71,7 +71,7 @@ export function Accounts() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {state.accounts.map((a) => (isCard(a) ? <CreditCardCard key={a.id} card={a} /> : <AccountCard key={a.id} a={a} stats={balances.get(a.id)!} />))}
-          <div className="grid min-h-[170px] grid-rows-2 gap-2">
+          <div data-tour="acc-add" className="grid min-h-[170px] grid-rows-2 gap-2">
             <button onClick={() => addAccount({})} className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-2 text-sm text-ink-3 hover:bg-hover hover:text-ink-2">
               <Plus size={16} /> Nova conta
             </button>
@@ -108,7 +108,7 @@ function AccountCard({ a, stats }: { a: Account; stats: { balance: number; pendi
   }
 
   return (
-    <div className="group overflow-hidden rounded-lg border border-line bg-card transition hover:shadow-[0_2px_10px_var(--line)]">
+    <div data-tour="acc-card" className="group overflow-hidden rounded-lg border border-line bg-card transition hover:shadow-[0_2px_10px_var(--line)]">
       <div className="h-2" style={{ background: `var(--tag-${a.color}-dot, var(--ink-3))` }} />
       <div className="p-4">
         <div className="flex items-start justify-between">
@@ -223,7 +223,7 @@ function CreditCardCard({ card }: { card: Card }) {
   )
 
   return (
-    <div className="group overflow-hidden rounded-lg border border-line bg-card transition hover:shadow-[0_2px_10px_var(--line)]">
+    <div data-tour="credit-card" className="group overflow-hidden rounded-lg border border-line bg-card transition hover:shadow-[0_2px_10px_var(--line)]">
       <div className="h-2" style={{ background: `var(--tag-${card.color}-dot, var(--ink-3))` }} />
       <div className="p-4">
         <div className="flex items-start justify-between">
@@ -238,7 +238,7 @@ function CreditCardCard({ card }: { card: Card }) {
         <div className="tnum text-2xl font-semibold tracking-tight">{money(open?.total ?? 0)}</div>
 
         {toPay ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md p-2 text-sm" style={{ background: toPay.status === 'atrasada' ? 'var(--tag-red-bg)' : 'var(--tag-orange-bg)' }}>
+          <div data-tour="pay-invoice" className="mt-3 flex flex-wrap items-center gap-2 rounded-md p-2 text-sm" style={{ background: toPay.status === 'atrasada' ? 'var(--tag-red-bg)' : 'var(--tag-orange-bg)' }}>
             <div className="min-w-0 flex-1">
               <div className="text-xs text-ink-2">
                 {toPay.status === 'atrasada' ? 'Venceu em' : 'Vence em'} {dayLabel(toPay.dueDate)}

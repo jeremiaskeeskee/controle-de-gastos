@@ -14,7 +14,7 @@ export function SpendToday() {
 
   if (!r) {
     return (
-      <div className="rounded-lg border border-dashed border-line-2 p-4">
+      <div data-tour="spend-today" className="rounded-lg border border-dashed border-line-2 p-4">
         <div className="text-sm font-medium">Quanto você pode gastar por dia?</div>
         <p className="mt-0.5 text-sm text-ink-2">Informe sua renda do mês (o que cai na conta) e o Caderno calcula, todo dia, quanto ainda dá para gastar.</p>
         <div className="mt-3 flex items-center gap-2 text-sm">
@@ -30,7 +30,7 @@ export function SpendToday() {
   const over = r.leftToday < 0
   const broke = r.monthLeft < 0
   return (
-    <div className={cx('rounded-lg border p-4 sm:p-5', broke ? 'border-neg/40' : 'border-line')} style={{ background: broke ? 'var(--tag-red-bg)' : over ? 'var(--tag-orange-bg)' : 'var(--tag-green-bg)' }}>
+    <div data-tour="spend-today" className={cx('rounded-lg border p-4 sm:p-5', broke ? 'border-neg/40' : 'border-line')} style={{ background: broke ? 'var(--tag-red-bg)' : over ? 'var(--tag-orange-bg)' : 'var(--tag-green-bg)' }}>
       {broke ? (
         <>
           <div className="text-sm text-ink-2">Este mês já passou da renda</div>

@@ -15,7 +15,7 @@ export function Goals() {
   const target = state.goals.reduce((s, g) => s + g.target, 0)
   return (
     <>
-      <PageHeader icon="🌱" title="Metas" description="Objetivos para os quais você está guardando dinheiro." />
+      <PageHeader icon="🌱" title="Metas" description="Objetivos para os quais você está guardando dinheiro." help="goals" />
       <div className="mx-auto mt-8 w-full max-w-[1100px] space-y-6 px-5 sm:px-10 xl:px-24">
         {state.goals.length > 0 && (
           <Callout icon="🪴">
@@ -26,7 +26,7 @@ export function Goals() {
           {state.goals.map((g, i) => (
             <GoalCard key={g.id} g={g} delay={i * 40} />
           ))}
-          <button onClick={() => addGoal({})} className="flex min-h-[220px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-2 text-sm text-ink-3 hover:bg-hover hover:text-ink-2">
+          <button data-tour="goal-new" onClick={() => addGoal({})} className="flex min-h-[220px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-2 text-sm text-ink-3 hover:bg-hover hover:text-ink-2">
             <Plus size={16} /> Nova meta
           </button>
         </div>
@@ -61,7 +61,7 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
   }
 
   return (
-    <div className="anim-rise group flex flex-col rounded-lg border border-line bg-card p-4 transition hover:shadow-[0_2px_10px_var(--line)]" style={{ animationDelay: `${delay}ms` }}>
+    <div data-tour="goal-card" className="anim-rise group flex flex-col rounded-lg border border-line bg-card p-4 transition hover:shadow-[0_2px_10px_var(--line)]" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-start justify-between">
         <EmojiButton value={g.emoji} onChange={(e) => updateGoal(g.id, { emoji: e })} size="lg" />
         <div className="flex items-center gap-1">
@@ -138,7 +138,7 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
           📅 {g.deadline ? dayLabel(g.deadline) : 'Sem prazo'}
           <input type="date" value={g.deadline ?? ''} onChange={(e) => updateGoal(g.id, { deadline: e.target.value || null })} onClick={openPicker} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Prazo" />
         </label>
-        <button ref={setDepAnchor} onClick={() => setDepOpen((o) => !o)} className="flex items-center gap-1.5 rounded-md border border-line-2 px-2 py-1 text-xs font-medium hover:bg-hover">
+        <button data-tour="goal-save" ref={setDepAnchor} onClick={() => setDepOpen((o) => !o)} className="flex items-center gap-1.5 rounded-md border border-line-2 px-2 py-1 text-xs font-medium hover:bg-hover">
           <PiggyBank size={14} /> Guardar
         </button>
       </div>
@@ -235,7 +235,7 @@ function WhatIf({ goal }: { goal: Goal }) {
   const gain = now !== null && after !== null ? now - after : null
 
   return (
-    <div className="mt-3 rounded-md border border-line">
+    <div data-tour="goal-whatif" className="mt-3 rounded-md border border-line">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left text-xs font-medium text-ink-2 hover:text-ink" aria-expanded={open}>
         <Sparkles size={13} className="text-accent" /> E se eu cortar um gasto?
         <ChevronDown size={13} className={cx('ml-auto transition-transform', open && 'rotate-180')} />

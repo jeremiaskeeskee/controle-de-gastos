@@ -6,7 +6,7 @@ export function MonthSwitcher() {
   const { month, setMonth } = useUI()
   const isCurrent = month === currentMonth()
   return (
-    <div className="flex items-center gap-0.5 text-sm">
+    <div data-tour="month-switcher" className="flex items-center gap-0.5 text-sm">
       <button onClick={() => setMonth(shiftMonth(month, -1))} className="rounded p-1 text-ink-2 hover:bg-hover" aria-label="Mês anterior">
         <ChevronLeft size={16} />
       </button>

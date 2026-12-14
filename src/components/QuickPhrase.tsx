@@ -62,7 +62,7 @@ export function QuickPhrase({ className }: { className?: string }) {
   const ready = !!parsed && parsed.amount > 0
 
   return (
-    <div className={cx('rounded-lg border border-line bg-card p-3 transition focus-within:border-accent', className)}>
+    <div data-tour="quick-phrase" className={cx('rounded-lg border border-line bg-card p-3 transition focus-within:border-accent', className)}>
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {

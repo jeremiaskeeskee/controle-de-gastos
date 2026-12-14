@@ -36,6 +36,7 @@ export function Home() {
         icon="🏡"
         title={`${greeting()}${name ? `, ${name}` : ''}`}
         description={`Aqui está o resumo de ${monthLabel(month).toLowerCase()}.`}
+        help="home"
       />
 
       <div className="@container mx-auto mt-8 w-full max-w-[1100px] space-y-10 px-5 sm:px-10 xl:px-24">
@@ -47,7 +48,7 @@ export function Home() {
         </div>
 
         {/* Números principais */}
-        <div className="anim-rise grid grid-cols-2 gap-3 @3xl:grid-cols-4" style={{ animationDelay: '60ms' }}>
+        <div data-tour="month-stats" className="anim-rise grid grid-cols-2 gap-3 @3xl:grid-cols-4" style={{ animationDelay: '60ms' }}>
           <Stat icon={<Wallet size={15} />} label="Saldo do mês" value={money(t.balance)} tone={t.balance >= 0 ? 'pos' : 'neg'} hint={t.income ? `${pct(t.balance, t.income)}% da renda guardada` : undefined} />
           <Stat icon={<ArrowUpRight size={15} />} label="Receitas" value={money(t.income)} hint={(() => { const n = txs.filter((x) => x.type === "income").length; return `${n} ${n === 1 ? "entrada" : "entradas"}` })()} />
           <Stat
@@ -82,7 +83,7 @@ export function Home() {
         )}
 
         {/* Receita × despesa por categoria */}
-        <section className="anim-rise" style={{ animationDelay: '120ms' }}>
+        <section data-tour="where-money" className="anim-rise" style={{ animationDelay: '120ms' }}>
           <SectionTitle
             right={
               <button onClick={() => ui.go('budgets')} className="flex items-center text-xs text-ink-2 hover:text-ink">

@@ -16,7 +16,7 @@ export function Bills() {
 
   const late = bills.some((b) => b.days < 0)
   return (
-    <section className="rounded-lg border border-line p-3" style={{ background: late ? 'var(--tag-red-bg)' : 'var(--tag-yellow-bg)' }} aria-label="Contas a vencer">
+    <section data-tour="bills" className="rounded-lg border border-line p-3" style={{ background: late ? 'var(--tag-red-bg)' : 'var(--tag-yellow-bg)' }} aria-label="Contas a vencer">
       <div className="mb-1 flex items-center gap-2 px-1 text-sm font-medium">
         <BellRing size={15} className={late ? 'text-neg' : 'text-ink-2'} />
         {bills.length === 1 ? '1 conta para pagar' : `${bills.length} contas para pagar`}

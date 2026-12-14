@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { Check, Search, X } from 'lucide-react'
 import { EMOJI_GROUPS, extractEmojis, searchEmojis } from '../lib/emojis'
 import { COLOR_LABEL, TAG_COLORS, type TagColor } from '../lib/types'
+import { HelpButton } from './Tour'
+import type { TourId } from '../lib/tours'
 import { cx, dotColor } from '../lib/cx'
 
 
@@ -289,7 +291,7 @@ export function Modal({ open, onClose, children, width = 520 }: { open: boolean;
 }
 
 /* ---------- Cabeçalho de página estilo Notion ---------- */
-export function PageHeader({ icon, title, description, cover, actions }: { icon: string; title: string; description?: ReactNode; cover?: string; actions?: ReactNode }) {
+export function PageHeader({ icon, title, description, cover, actions, help }: { icon: string; title: string; description?: ReactNode; cover?: string; actions?: ReactNode; help?: TourId }) {
   return (
     <div className="anim-rise">
       {cover ? <div className="h-[22vh] max-h-56 min-h-32 w-full" style={{ background: cover }} /> : <div className="h-14 md:h-20" />}
@@ -297,7 +299,12 @@ export function PageHeader({ icon, title, description, cover, actions }: { icon:
         <div className={cx('text-[64px] leading-none md:text-[78px]', cover && '-mt-10 md:-mt-12')}>{icon}</div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-[32px] leading-tight font-bold tracking-tight md:text-[40px]">{title}</h1>
-          {actions && <div className="flex items-center gap-1.5 pb-1.5">{actions}</div>}
+          {(actions || help) && (
+            <div className="flex items-center gap-1.5 pb-1.5">
+              {help && <HelpButton id={help} />}
+              {actions}
+            </div>
+          )}
         </div>
         {description && <div className="mt-1.5 text-[15px] text-ink-2">{description}</div>}
       </div>

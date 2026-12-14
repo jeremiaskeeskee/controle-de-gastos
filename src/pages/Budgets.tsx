@@ -1,15 +1,20 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { ArrowRight, Check, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui-context'
-import { currentMonth, daysInMonth, money, monthLabel, pct, today } from '../lib/format'
+import type { Category } from '../lib/types'
+import { currentMonth, daysInMonth, money, monthLabel, parseMoney, pct, today } from '../lib/format'
 import { byCategory, inMonth } from '../lib/selectors'
 import { AmountInput } from '../components/properties'
-import { Callout, PageHeader, Progress, SectionTitle, Tag } from '../components/ui'
+import { Callout, MenuItem, MenuSep, Modal, PageHeader, Popover, Progress, SectionTitle, Tag } from '../components/ui'
+import { useFeedback } from '../components/feedback'
 import { cx } from '../lib/cx'
 
 export function Budgets() {
   const { state, updateCat } = useStore()
   const ui = useUI()
+  const { toast } = useFeedback()
+  const [creating, setCreating] = useState(false)
   const txs = useMemo(() => inMonth(state.transactions, ui.month), [state.transactions, ui.month])
   const spentBy = new Map(byCategory(txs, state.categories).map((x) => [x.id, x.value]))
   const expenseCats = state.categories.filter((c) => c.type === 'expense')
@@ -27,7 +32,17 @@ export function Budgets() {
 
   return (
     <>
-      <PageHeader icon="🎯" title="Orçamentos" description="Defina um limite mensal por categoria e acompanhe quanto ainda pode gastar." />
+      <PageHeader
+        icon="🎯"
+        title="Orçamentos"
+        description="Defina um limite mensal por categoria e acompanhe quanto ainda pode gastar."
+        actions={
+          <button onClick={() => setCreating(true)} className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-white hover:brightness-110">
+            <Plus size={15} /> Novo orçamento
+          </button>
+        }
+      />
+      <NewBudget open={creating} onClose={() => setCreating(false)} spentBy={spentBy} />
       <div className="mx-auto mt-8 w-full max-w-[1100px] space-y-8 px-5 sm:px-10 xl:px-24">
         <div className="anim-rise rounded-lg border border-line p-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -53,7 +68,22 @@ export function Budgets() {
         </div>
 
         <section>
-          <SectionTitle>Por categoria</SectionTitle>
+          <SectionTitle
+            right={
+              <button onClick={() => setCreating(true)} className="flex items-center gap-1 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-hover hover:text-ink">
+                <Plus size={14} /> Adicionar
+              </button>
+            }
+          >
+            Por categoria
+          </SectionTitle>
+          {withBudget.length === 0 && (
+            <button onClick={() => setCreating(true)} className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-line-2 px-4 py-8 text-sm text-ink-2 hover:bg-hover hover:text-ink">
+              <Plus size={18} />
+              Crie seu primeiro orçamento
+              <span className="text-xs text-ink-3">Escolha uma categoria e quanto quer gastar nela por mês</span>
+            </button>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {withBudget.map((c, i) => {
               const spent = spentBy.get(c.id) ?? 0
@@ -67,6 +97,15 @@ export function Budgets() {
                       <span className="truncate font-medium hover:underline">{c.name}</span>
                     </button>
                     <Tag color={status.c}>{status.t}</Tag>
+                    <BudgetMenu
+                      cat={c}
+                      onSeeTxs={() => ui.go('transactions', { category: c.id })}
+                      onRemove={() => {
+                        const before = c.budget
+                        updateCat(c.id, { budget: 0 })
+                        toast(`Orçamento de ${c.name} removido.`, { undo: () => updateCat(c.id, { budget: before }) })
+                      }}
+                    />
                   </div>
                   <div className="mt-3 mb-2 flex items-baseline justify-between text-sm">
                     <span className="tnum font-medium">{money(spent)}</span>
@@ -91,7 +130,7 @@ export function Budgets() {
         {without.length > 0 && (
           <section>
             <SectionTitle>Sem orçamento definido</SectionTitle>
-            <Callout icon="💡">Clique no valor para definir um limite mensal. Categorias sem orçamento ainda aparecem nos relatórios.</Callout>
+            <Callout icon="💡">Toque no valor para definir um limite mensal, ou use “Novo orçamento”. Categorias sem orçamento ainda aparecem nos relatórios.</Callout>
             <div className="mt-3">
               {without.map((c) => (
                 <div key={c.id} className="flex items-center gap-3 border-b border-line py-1 text-sm">
@@ -108,5 +147,150 @@ export function Budgets() {
         )}
       </div>
     </>
+  )
+}
+
+/** Menu "⋯" de cada cartão de orçamento */
+function BudgetMenu({ cat, onSeeTxs, onRemove }: { cat: Category; onSeeTxs: () => void; onRemove: () => void }) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        ref={setAnchor}
+        onClick={() => setOpen((o) => !o)}
+        className="rounded p-1 text-ink-3 hover:bg-hover hover:text-ink focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+        aria-label={`Opções do orçamento de ${cat.name}`}
+      >
+        <MoreHorizontal size={16} />
+      </button>
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={220} align="end">
+        <div className="p-1">
+          <MenuItem
+            icon={<ArrowRight size={15} />}
+            onClick={() => {
+              setOpen(false)
+              onSeeTxs()
+            }}
+          >
+            Ver transações
+          </MenuItem>
+          <MenuSep />
+          <MenuItem
+            danger
+            icon={<Trash2 size={15} />}
+            onClick={() => {
+              setOpen(false)
+              onRemove()
+            }}
+          >
+            Remover orçamento
+          </MenuItem>
+        </div>
+      </Popover>
+    </>
+  )
+}
+
+/** Janela para criar um orçamento: escolhe (ou cria) a categoria e define o limite do mês */
+function NewBudget({ open, onClose, spentBy }: { open: boolean; onClose: () => void; spentBy: Map<string, number> }) {
+  return <Modal open={open} onClose={onClose} width={440}>{open && <NewBudgetForm onClose={onClose} spentBy={spentBy} />}</Modal>
+}
+
+function NewBudgetForm({ onClose, spentBy }: { onClose: () => void; spentBy: Map<string, number> }) {
+  const { state, addCat, updateCat } = useStore()
+  const { toast } = useFeedback()
+  const free = state.categories.filter((c) => c.type === 'expense' && c.budget <= 0)
+  const [catId, setCatId] = useState<string | null>(free[0]?.id ?? null)
+  const [newName, setNewName] = useState('')
+  const [raw, setRaw] = useState('')
+  const creatingCat = catId === null
+  const amount = parseMoney(raw)
+  const valid = amount > 0 && (creatingCat ? newName.trim().length > 0 : true)
+
+  const save = () => {
+    if (!valid) return
+    const name = creatingCat ? newName.trim() : (state.categories.find((c) => c.id === catId)?.name ?? '')
+    if (creatingCat) addCat({ name, type: 'expense', budget: amount })
+    else updateCat(catId, { budget: amount })
+    toast(`Orçamento de ${name} criado: ${money(amount)} por mês.`)
+    onClose()
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
+      <div className="px-5 pt-5">
+        <h2 className="text-lg font-semibold">Novo orçamento</h2>
+        <p className="mt-0.5 text-sm text-ink-2">Quanto você quer gastar, no máximo, por mês nessa categoria?</p>
+
+        <div className="mt-4 mb-1 text-xs font-medium text-ink-3">Categoria</div>
+        <div className="max-h-56 overflow-y-auto rounded-md border border-line-2 p-1" role="radiogroup" aria-label="Categoria">
+          {free.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={catId === c.id}
+              onClick={() => setCatId(c.id)}
+              className={cx('flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover', catId === c.id && 'bg-active font-medium')}
+            >
+              <span className="w-5 text-center">{c.emoji}</span>
+              <span className="flex-1 truncate">{c.name}</span>
+              <span className="text-xs text-ink-3">gasto no mês: {money(spentBy.get(c.id) ?? 0)}</span>
+              <span className="w-4">{catId === c.id && <Check size={14} />}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={creatingCat}
+            onClick={() => setCatId(null)}
+            className={cx('flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-ink-2 hover:bg-hover', creatingCat && 'bg-active font-medium text-ink')}
+          >
+            <Plus size={14} className="mx-[3px]" />
+            <span className="flex-1">Criar nova categoria</span>
+            <span className="w-4">{creatingCat && <Check size={14} />}</span>
+          </button>
+        </div>
+        {free.length === 0 && <p className="mt-1.5 text-xs text-ink-3">Todas as suas categorias de despesa já têm orçamento.</p>}
+
+        {creatingCat && (
+          <label className="mt-3 block">
+            <span className="mb-1 block text-xs font-medium text-ink-3">Nome da nova categoria</span>
+            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ex.: Pets, Academia, Viagens…" className="ghost-input block h-9 w-full rounded-md border border-line-2 bg-pop px-2 text-sm" />
+          </label>
+        )}
+
+        <label className="mt-3 block">
+          <span className="mb-1 block text-xs font-medium text-ink-3">Limite por mês</span>
+          <div className="flex h-10 items-center gap-1.5 rounded-md border border-line-2 bg-pop px-2.5 focus-within:border-accent">
+            <span className="text-ink-3">R$</span>
+            <input
+              autoFocus={!creatingCat}
+              inputMode="decimal"
+              value={raw}
+              onChange={(e) => setRaw(e.target.value)}
+              placeholder="0,00"
+              className="ghost-input tnum flex-1 text-base"
+              aria-label="Limite por mês em reais"
+            />
+          </div>
+        </label>
+      </div>
+
+      <div className="mt-5 flex justify-end gap-2 border-t border-line px-5 py-3">
+        <button type="button" onClick={onClose} className="h-8 rounded-md px-3 text-sm text-ink-2 hover:bg-hover">
+          Cancelar
+        </button>
+        <button type="submit" disabled={!valid} className="h-8 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-40">
+          Criar orçamento
+        </button>
+      </div>
+    </form>
   )
 }

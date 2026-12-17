@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CircleHelp, X } from 'lucide-react'
-import { TOURS, markTourSeen, tourSeen, type TourId } from '../lib/tours'
+import { TOURS, markTourSeen, takeRequestedTour, tourSeen, type TourId } from '../lib/tours'
 import { cx } from '../lib/cx'
 
 /** Acha o elemento marcado com data-tour que está de fato visível na tela */
@@ -167,6 +167,12 @@ export function Tour({ id, onClose }: { id: TourId; onClose: () => void }) {
 export function HelpButton({ id }: { id: TourId }) {
   const [open, setOpen] = useState(false)
   const [seen, setSeen] = useState(() => tourSeen(id))
+  // Veio da página Ajuda pedindo este passeio: começa sozinho, depois que a página terminar de aparecer
+  useEffect(() => {
+    // Sem limpar o tempo de propósito: no modo de desenvolvimento o React roda o efeito duas vezes,
+    // e o pedido só pode ser lido uma vez
+    if (takeRequestedTour(id)) window.setTimeout(() => setOpen(true), 450)
+  }, [id])
   return (
     <>
       <button

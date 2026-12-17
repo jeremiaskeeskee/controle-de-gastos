@@ -152,4 +152,4 @@ export interface AppState {
   settings: Settings
 }
 
-export type PageId = 'home' | 'transactions' | 'recurring' | 'accounts' | 'categories' | 'budgets' | 'goals' | 'report' | 'settings'
+export type PageId = 'home' | 'transactions' | 'recurring' | 'accounts' | 'categories' | 'budgets' | 'goals' | 'report' | 'settings' | 'help' | 'plans'

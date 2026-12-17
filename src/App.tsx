@@ -26,6 +26,8 @@ import { Goals } from './pages/Goals'
 import { SettingsPage } from './pages/Settings'
 import { RecurringPage } from './pages/Recurring'
 import { Accounts } from './pages/Accounts'
+import { Help } from './pages/Help'
+import { Plans } from './pages/Plans'
 
 // Páginas com gráficos carregam a biblioteca de gráficos só quando abertas
 const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })))
@@ -41,6 +43,8 @@ const TITLES: Record<PageId, [string, string]> = {
   goals: ['🌱', 'Metas'],
   report: ['📊', 'Relatório anual'],
   settings: ['⚙️', 'Configurações'],
+  help: ['🙋', 'Ajuda'],
+  plans: ['✨', 'Planos'],
 }
 const PAGE_IDS = Object.keys(TITLES) as PageId[]
 /** Páginas que dependem do mês selecionado no topo */
@@ -185,6 +189,8 @@ function Shell() {
                 {page === 'goals' && <Goals />}
                 {page === 'report' && <Report />}
                 {page === 'settings' && <SettingsPage />}
+                {page === 'help' && <Help />}
+                {page === 'plans' && <Plans />}
               </Suspense>
             </div>
           </main>

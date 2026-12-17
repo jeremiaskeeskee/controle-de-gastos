@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { GOAL_SAVE_CAT } from '../lib/reducer'
-import { ArrowLeftRight, ChartColumn, ChevronRight, ChevronsLeft, Cloud, CloudOff, Landmark, LayoutDashboard, Loader2, LogOut, Moon, PiggyBank, Plus, Repeat, Settings, Sun, Monitor, Tags, Target, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, ChartColumn, ChevronRight, CircleHelp, ChevronsLeft, Cloud, CloudOff, Landmark, LayoutDashboard, Loader2, LogOut, Moon, PiggyBank, Plus, Repeat, Settings, Sparkles, Sun, Monitor, Tags, Target, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { displayName, supabase, syncStatus } from '../lib/cloud'
 import { useFeedback } from './feedback'
@@ -9,7 +9,7 @@ import { useUI } from '../lib/ui-context'
 import type { PageId, Theme } from '../lib/types'
 import { cx, dotColor } from '../lib/cx'
 
-// O menu é dividido em grupos: o dia a dia primeiro, depois o planejamento e, por último, a organização
+// O menu é dividido em grupos: o dia a dia primeiro, depois o planejamento, a organização e, por último, a ajuda
 const GROUPS: { title: string | null; pages: { id: PageId; icon: LucideIcon; label: string }[] }[] = [
   {
     title: null,
@@ -32,6 +32,13 @@ const GROUPS: { title: string | null; pages: { id: PageId; icon: LucideIcon; lab
     pages: [
       { id: 'accounts', icon: Landmark, label: 'Contas' },
       { id: 'categories', icon: Tags, label: 'Categorias' },
+    ],
+  },
+  {
+    title: 'Suporte',
+    pages: [
+      { id: 'help', icon: CircleHelp, label: 'Ajuda' },
+      { id: 'plans', icon: Sparkles, label: 'Planos' },
     ],
   },
 ]

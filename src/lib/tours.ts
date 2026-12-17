@@ -144,3 +144,21 @@ export function markTourSeen(id: TourId) {
     /* sem localStorage: o convite só volta a aparecer, nada quebra */
   }
 }
+
+/*
+ * Pedido de passeio vindo da página Ajuda: ela guarda qual passeio a pessoa
+ * escolheu e abre a página. O botão "Como usar" daquela página vê o pedido
+ * e começa o passeio sozinho.
+ */
+let requested: TourId | null = null
+
+export function requestTour(id: TourId) {
+  requested = id
+}
+
+/** Devolve true (uma vez só) se alguém pediu este passeio */
+export function takeRequestedTour(id: TourId): boolean {
+  if (requested !== id) return false
+  requested = null
+  return true
+}

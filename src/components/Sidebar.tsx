@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore } from 'react'
 import { GOAL_SAVE_CAT } from '../lib/reducer'
-import { ArrowLeftRight, ChartColumn, ChevronRight, CircleHelp, ChevronsLeft, Cloud, CloudOff, Landmark, LayoutDashboard, Loader2, LogOut, Moon, PiggyBank, Plus, Repeat, Settings, Sparkles, Sun, Monitor, Tags, Target, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, ChartColumn, ChevronRight, CircleHelp, ChevronsLeft, Cloud, CloudOff, Landmark, LayoutDashboard, Loader2, LogOut, Moon, PiggyBank, Plus, Repeat, Settings, ShieldCheck, Sparkles, Sun, Monitor, Tags, Target, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { useIsAdmin } from '../lib/admin'
 import { displayName, supabase, syncStatus } from '../lib/cloud'
 import { useFeedback } from './feedback'
 import { useStore } from '../lib/store'
@@ -43,9 +44,17 @@ const GROUPS: { title: string | null; pages: { id: PageId; icon: LucideIcon; lab
   },
 ]
 
+// Só aparece para quem está na tabela "admins" do Supabase
+const ADMIN_GROUP: (typeof GROUPS)[number] = {
+  title: 'Administração',
+  pages: [{ id: 'admin', icon: ShieldCheck, label: 'Painel do admin' }],
+}
+
 export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNavigate: () => void }) {
   const { state, setSettings } = useStore()
   const ui = useUI()
+  const isAdmin = useIsAdmin()
+  const groups = isAdmin === true ? [...GROUPS, ADMIN_GROUP] : GROUPS
   const [catsOpen, setCatsOpen] = useState(true)
   const name = state.settings.name.trim()
   const initial = (name || 'C').charAt(0).toUpperCase()
@@ -83,7 +92,7 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
       </div>
 
       <nav className="mt-3 flex-1 overflow-y-auto px-2 pb-4">
-        {GROUPS.map((g) => (
+        {groups.map((g) => (
           <div key={g.title ?? 'inicio'} className={g.title ? 'mt-5' : undefined}>
             {g.title && <div className="mb-0.5 px-2 py-1 text-xs font-medium text-ink-3">{g.title}</div>}
             {g.pages.map((p) => {

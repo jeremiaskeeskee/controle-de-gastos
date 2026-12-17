@@ -125,7 +125,8 @@ export function reducer(s: AppState, a: Action): AppState {
         notes: '',
         createdAt: Date.now(),
         goalId: goal.id,
-        accountId: s.accounts[0]?.id ?? null,
+        // Sai da primeira conta que não é cartão de crédito (dinheiro guardado não vai para fatura)
+        accountId: (s.accounts.find((ac) => !(ac.closingDay && ac.dueDay)) ?? s.accounts[0])?.id ?? null,
       }
       return { ...s, categories: ensureCat(s.categories, cat), transactions: [tx, ...s.transactions], goals: adjustGoal(s.goals, goal.id, goalEffect(tx)) }
     }

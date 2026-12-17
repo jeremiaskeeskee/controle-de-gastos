@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byCategory, inMonth, totals } from '../selectors'
+import { byCategory, freeToSave, goalMoveDate, inMonth, totals } from '../selectors'
 import { defaultCategories } from '../seed'
 import { tx } from './fixtures'
 
@@ -48,5 +48,24 @@ describe('byCategory', () => {
   it('não mostra o dinheiro guardado em metas como gasto', () => {
     const r = byCategory([tx({ categoryId: 'c-mercado', amount: 80 }), tx({ categoryId: 'c-metas', amount: 500, goalId: 'g' })], defaultCategories())
     expect(r.map((x) => x.id)).toEqual(['c-mercado'])
+  })
+})
+
+describe('goalMoveDate', () => {
+  it('no mês atual usa hoje; no futuro, o dia 1º; no passado, o último dia', () => {
+    expect(goalMoveDate('2026-12', '2026-12-17')).toBe('2026-12-17')
+    expect(goalMoveDate('2027-01', '2026-12-17')).toBe('2027-01-01')
+    expect(goalMoveDate('2026-02', '2026-12-17')).toBe('2026-02-28')
+  })
+})
+
+describe('freeToSave', () => {
+  const salario = tx({ type: 'income', amount: 3500, date: '2027-01-05' })
+  it('é o saldo livre do mês, já descontando o que foi guardado', () => {
+    const guardado = tx({ amount: 500, date: '2027-01-01', goalId: 'g1' })
+    expect(freeToSave([salario, tx({ amount: 1000, date: '2027-01-10' }), guardado], '2027-01')).toBe(2000)
+  })
+  it('num mês sem receita não há nada para guardar', () => {
+    expect(freeToSave([salario], '2026-12')).toBe(0)
   })
 })

@@ -31,7 +31,7 @@ interface Store {
   addGoal: (goal: Partial<Goal>) => string
   updateGoal: (id: string, patch: Partial<Goal>) => void
   deleteGoal: (id: string) => void
-  moveGoal: (goalId: string, amount: number, kind: 'save' | 'withdraw') => void
+  moveGoal: (goalId: string, amount: number, kind: 'save' | 'withdraw', date?: string) => void
   addRecurring: (rule: Omit<Recurring, 'id' | 'skipped' | 'active'>) => string
   updateRecurring: (id: string, patch: Partial<Recurring>) => void
   deleteRecurring: (id: string, removeFuture: boolean) => void
@@ -130,7 +130,7 @@ export function StoreProvider({ initial, onboarding: startOnboarding = false, on
       },
       updateGoal: (id, patch) => dispatch({ type: 'goal/update', id, patch }),
       deleteGoal: (id) => dispatch({ type: 'goal/delete', id }),
-      moveGoal: (goalId, amount, kind) => dispatch({ type: 'goal/move', goalId, amount, kind, txId: uid(), date: today() }),
+      moveGoal: (goalId, amount, kind, date = today()) => dispatch({ type: 'goal/move', goalId, amount, kind, txId: uid(), date }),
       addRecurring: (rule) => {
         const id = uid()
         dispatch({ type: 'rec/add', rule: { ...rule, id, skipped: [], active: true }, untilMonth: currentMonth(), today: today(), makeId: uid })

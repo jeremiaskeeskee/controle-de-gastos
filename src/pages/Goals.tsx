@@ -6,6 +6,8 @@ import { dayLabel, money, monthLabel, parseMoney, pct, relativeDay, shiftMonth, 
 import { categoryMonthlyAverage, goalMonthlyPace, monthsToGoal } from '../lib/insights'
 import { AmountInput } from '../components/properties'
 import { useFeedback } from '../components/feedback'
+import { useUI } from '../lib/ui-context'
+import { freeToSave, goalMoveDate } from '../lib/selectors'
 import { cx, openPicker } from '../lib/cx'
 import { Callout, ColorList, EmojiButton, InlineText, MenuItem, MenuSep, PageHeader, Popover, Progress, Tag } from '../components/ui'
 
@@ -52,10 +54,26 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
   const daysLeft = g.deadline ? Math.ceil((new Date(g.deadline).getTime() - new Date(today()).getTime()) / 86400000) : null
   const monthsLeft = daysLeft !== null ? Math.max(1, Math.round(daysLeft / 30)) : null
 
+  // O dinheiro sai (ou volta) do saldo livre do mês escolhido no topo da página
+  const { month } = useUI()
+  const nomeMes = monthLabel(month).toLowerCase()
+  const livre = useMemo(() => freeToSave(state.transactions, month), [state.transactions, month])
+
   const deposit = (sign: 1 | -1) => {
     const v = parseMoney(dep)
-    // Cada guardar/retirar vira uma movimentação registrada em Transações
-    if (v > 0) moveGoal(g.id, v, sign === 1 ? 'save' : 'withdraw')
+    if (v <= 0) return
+    // Não deixa guardar um dinheiro que não está livre neste mês
+    if (sign === 1 && v > livre + 0.001) {
+      toast(livre > 0 ? `Você só tem ${money(livre)} livres em ${nomeMes}.` : `Não há saldo livre em ${nomeMes} para guardar. Lance suas receitas primeiro.`)
+      return
+    }
+    if (sign === -1 && v > g.saved + 0.001) {
+      toast(`Esta meta só tem ${money(g.saved)} guardados.`)
+      return
+    }
+    // Cada guardar/retirar vira uma movimentação registrada em Transações, no mês escolhido
+    moveGoal(g.id, v, sign === 1 ? 'save' : 'withdraw', goalMoveDate(month, today()))
+    toast(sign === 1 ? `${money(v)} guardados. Saíram do saldo livre de ${nomeMes}.` : `${money(v)} retirados. Voltaram para o saldo livre de ${nomeMes}.`, { tone: 'success' })
     setDep('')
     setDepOpen(false)
   }
@@ -152,6 +170,13 @@ function GoalCard({ g, delay }: { g: Goal; delay: number }) {
         >
           <div className="mb-1.5 text-xs text-ink-3">Valor</div>
           <input autoFocus inputMode="decimal" value={dep} onChange={(e) => setDep(e.target.value)} placeholder="R$ 0,00" className="ghost-input tnum rounded-md border border-line-2 px-2 py-1.5 text-sm" />
+          <p className="mt-2 text-xs text-ink-3">
+            Livre em {nomeMes}:{' '}
+            <button type="button" onClick={() => setDep(String(livre).replace('.', ','))} disabled={livre <= 0} className={cx('tnum font-semibold', livre > 0 ? 'text-ink hover:underline' : 'text-neg')}>
+              {money(livre)}
+            </button>
+          </p>
+          <p className="mt-0.5 text-xs text-ink-3">Para outro mês, troque o mês no topo da página.</p>
           <div className="mt-2 flex gap-1.5">
             <button type="submit" className="flex-1 rounded-md bg-accent py-1.5 text-xs font-medium text-white">
               + Guardar

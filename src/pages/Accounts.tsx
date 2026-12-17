@@ -9,6 +9,7 @@ import { Callout, ColorList, EmojiButton, InlineText, MenuItem, MenuSep, PageHea
 import { cx } from '../lib/cx'
 import { useFeedback } from '../components/feedback'
 import { useUI } from '../lib/ui-context'
+import { isGoalMove } from '../lib/selectors'
 
 /**
  * Saldo de cada conta = saldo inicial + receitas recebidas − despesas pagas.
@@ -30,7 +31,9 @@ export function Accounts() {
       const b = target ? m.get(target) : undefined
       if (!b || cardIds.has(target!)) continue
       const signed = t.type === 'income' ? t.amount : -t.amount
-      if (t.paid) b.balance += signed
+      // Dinheiro de meta sai (ou volta) da conta no dia registrado: guardar em janeiro não mexe no saldo de hoje
+      const done = isGoalMove(t) ? t.date <= today() : t.paid
+      if (done) b.balance += signed
       else b.pending += signed
     }
     return m

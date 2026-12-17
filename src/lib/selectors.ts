@@ -1,6 +1,6 @@
 import type { Category, Transaction, TxType } from './types'
 import { normalize } from './quickParse'
-import { monthOf } from './format'
+import { daysInMonth, monthOf } from './format'
 
 export const inMonth = (txs: Transaction[], month: string) => txs.filter((t) => monthOf(t.date) === month)
 
@@ -49,3 +49,17 @@ export function uniqueName(name: string, type: TxType, cats: Category[], exceptI
   while (taken.has(normalize(`${name} ${n}`))) n++
   return `${name} ${n}`
 }
+
+/**
+ * Em que dia registrar um guardar/retirar de meta feito olhando um certo mês:
+ * no mês atual é hoje; num mês futuro, o dia 1º; num mês passado, o último dia.
+ */
+export function goalMoveDate(month: string, todayISO: string): string {
+  const atual = todayISO.slice(0, 7)
+  if (month === atual) return todayISO
+  if (month > atual) return `${month}-01`
+  return `${month}-${String(daysInMonth(month)).padStart(2, '0')}`
+}
+
+/** Quanto ainda está livre num mês para guardar em metas: o saldo livre do mês, nunca negativo */
+export const freeToSave = (txs: Transaction[], month: string) => Math.max(0, totals(inMonth(txs, month)).balance)

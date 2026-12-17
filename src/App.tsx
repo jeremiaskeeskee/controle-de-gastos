@@ -52,7 +52,7 @@ const TITLES: Record<PageId, [string, string]> = {
 }
 const PAGE_IDS = Object.keys(TITLES) as PageId[]
 /** Páginas que dependem do mês selecionado no topo */
-const MONTHLY: PageId[] = ['home', 'transactions', 'budgets']
+const MONTHLY: PageId[] = ['home', 'transactions', 'budgets', 'goals']
 
 const readHash = (): { page: PageId; category: string | null; account: string | null } => {
   const [p, q] = location.hash.replace('#/', '').split('?')

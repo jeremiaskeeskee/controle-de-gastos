@@ -271,6 +271,37 @@ export function EmojiButton({ value, onChange, size = 'md' }: { value: string; o
   )
 }
 
+/* ---------- Campo de data ---------- */
+/**
+ * Campo de data que aceita digitar o dia, o mês e o ano aos poucos.
+ * Enquanto a data está pela metade (ex.: só o dia), o navegador devolve um valor vazio:
+ * guardamos o rascunho aqui e só avisamos (onChange) quando a data fica completa.
+ * Sem isso, o React voltava o campo para a data antiga a cada tecla.
+ */
+export function DateInput({ value, onChange, className, ...rest }: { value: string; onChange: (iso: string) => void; className?: string; 'aria-label'?: string }) {
+  const [draft, setDraft] = useState(value)
+  // A data mudou por fora (ex.: o atalho preencheu): mostra a nova
+  const [prev, setPrev] = useState(value)
+  if (value !== prev) {
+    setPrev(value)
+    setDraft(value)
+  }
+  return (
+    <input
+      type="date"
+      value={draft}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        if (e.target.value) onChange(e.target.value)
+      }}
+      // Saiu do campo com a data pela metade: volta para a última data completa
+      onBlur={() => !draft && setDraft(value)}
+      className={className}
+      {...rest}
+    />
+  )
+}
+
 /* ---------- Modal ---------- */
 export function Modal({ open, onClose, children, width = 520 }: { open: boolean; onClose: () => void; children: ReactNode; width?: number }) {
   useEffect(() => {

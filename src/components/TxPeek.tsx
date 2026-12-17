@@ -7,7 +7,7 @@ import { dayLabel, fullDayLabel, monthLabel } from '../lib/format'
 import { workTime } from '../lib/insights'
 import { invoiceFor, isCard } from '../lib/cards'
 import { AccountSelect, AmountInput, CategorySelect, MethodSelect, TypeSelect } from './properties'
-import { Checkbox, InlineText, Tag } from './ui'
+import { Checkbox, DateInput, InlineText, Tag } from './ui'
 import { useDeleteTx } from './useDeleteTx'
 import { cx } from '../lib/cx'
 import { useFeedback } from './feedback'
@@ -115,7 +115,7 @@ export function TxPeek({ id }: { id: string }) {
             </Prop>
             <Prop icon={<Calendar size={15} />} label="Data">
               <div className="flex items-center rounded px-2 hover:bg-hover">
-                <input type="date" value={tx.date} onChange={(e) => e.target.value && up({ date: e.target.value })} className="ghost-input min-h-[30px] cursor-pointer text-sm" />
+                <DateInput value={tx.date} onChange={(d) => up({ date: d })} className="ghost-input min-h-[30px] cursor-pointer text-sm" />
               </div>
             </Prop>
             <Prop icon={<CreditCard size={15} />} label="Pagamento">

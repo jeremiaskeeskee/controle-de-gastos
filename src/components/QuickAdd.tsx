@@ -8,7 +8,7 @@ import { splitInstallments } from '../lib/recurring'
 import { invoiceFor, isCard } from '../lib/cards'
 import { workTime } from '../lib/insights'
 import { fillDefaults, parseQuick } from '../lib/quickParse'
-import { Modal, Tag } from './ui'
+import { DateInput, Modal, Tag } from './ui'
 import { cx, dotColor } from '../lib/cx'
 import { useFeedback } from './feedback'
 
@@ -215,7 +215,7 @@ function Form({ onClose, preset }: { onClose: () => void; preset?: QuickPreset }
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <label className="block min-w-0">
             <span className="mb-1 block text-xs font-medium text-ink-3">{repeat === 'none' ? 'Data' : 'Primeira data'}</span>
-            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={cx(field, 'appearance-none text-left')} />
+            <DateInput value={date} onChange={setDate} className={cx(field, 'appearance-none text-left')} />
           </label>
           <label className="block min-w-0">
             <span className="mb-1 block text-xs font-medium text-ink-3">Pagamento</span>

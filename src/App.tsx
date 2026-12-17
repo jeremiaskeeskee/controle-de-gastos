@@ -29,6 +29,8 @@ import { Accounts } from './pages/Accounts'
 import { Help } from './pages/Help'
 import { Plans } from './pages/Plans'
 import { Admin } from './pages/Admin'
+import { AcessoEncerrado } from './pages/AcessoEncerrado'
+import { AcessoProvider, useAcesso } from './components/AcessoProvider'
 
 // Páginas com gráficos carregam a biblioteca de gráficos só quando abertas
 const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })))
@@ -62,6 +64,7 @@ const readHash = (): { page: PageId; category: string | null; account: string | 
 function Shell() {
   const { state, setSettings, catById, onboarding } = useStore()
   const { guest } = useAuth()
+  const { acesso, admin } = useAcesso()
   const demoMode = guest || !supabase
   // Lembretes de contas a vencer (desligados no modo demonstração)
   useBillNotifications(state, state.settings.reminders && !demoMode && !state.settings.demo)
@@ -138,6 +141,14 @@ function Shell() {
   }, [title, catCrumb])
 
   if (onboarding) return <Welcome />
+
+  // Teste grátis acabou e não tem plano: mostra os planos no lugar do app (a Ajuda continua aberta)
+  if (acesso.tipo === 'encerrado' && admin === false && page !== 'help')
+    return (
+      <UICtx.Provider value={ui}>
+        <AcessoEncerrado />
+      </UICtx.Provider>
+    )
 
   return (
     <UICtx.Provider value={ui}>
@@ -239,7 +250,9 @@ export default function App() {
     <ErrorBoundary>
       <FeedbackProvider>
         <AuthProvider>
-          <Gate />
+          <AcessoProvider>
+            <Gate />
+          </AcessoProvider>
         </AuthProvider>
       </FeedbackProvider>
     </ErrorBoundary>

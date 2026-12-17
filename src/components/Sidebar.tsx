@@ -3,6 +3,8 @@ import { GOAL_SAVE_CAT } from '../lib/reducer'
 import { ArrowLeftRight, ChartColumn, ChevronRight, CircleHelp, ChevronsLeft, Cloud, CloudOff, Landmark, LayoutDashboard, Loader2, LogOut, Moon, PiggyBank, Plus, Repeat, Settings, ShieldCheck, Sparkles, Sun, Monitor, Tags, Target, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useIsAdmin } from '../lib/admin'
+import { DIAS_GRATIS, textoDiasRestantes } from '../lib/acesso'
+import { useAcesso } from './AcessoProvider'
 import { displayName, supabase, syncStatus } from '../lib/cloud'
 import { useFeedback } from './feedback'
 import { useStore } from '../lib/store'
@@ -135,6 +137,8 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
             })}
       </nav>
 
+      <TrialBanner onOpen={() => navigate('plans')} />
+
       <div className="border-t border-line px-2 py-2">
         <AccountRow />
         <button onClick={() => navigate('settings')} className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-hover', ui.page === 'settings' && 'bg-active text-ink')}>
@@ -157,6 +161,30 @@ export function Sidebar({ onClose, onNavigate }: { onClose: () => void; onNaviga
         </div>
       </div>
     </aside>
+  )
+}
+
+/** Quantos dias de teste grátis faltam, com a barrinha. Some quando a conta tem plano. */
+function TrialBanner({ onOpen }: { onOpen: () => void }) {
+  const { acesso } = useAcesso()
+  if (acesso.tipo !== 'teste') return null
+  const usados = DIAS_GRATIS - acesso.diasRestantes
+  const perto = acesso.diasRestantes <= 3
+  return (
+    <div className="px-2 pb-2">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cx('w-full rounded-lg px-3 py-2.5 text-left text-xs transition hover:brightness-105', !perto && 'bg-accent-soft text-ink')}
+        style={perto ? { background: 'var(--tag-orange-bg)', color: 'var(--tag-orange-fg)' } : undefined}
+      >
+        <b className="block text-[13px]">{textoDiasRestantes(acesso.diasRestantes)}</b>
+        <span className="mt-0.5 block opacity-80">Ver os planos</span>
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15" aria-hidden="true">
+          <span className="block h-full rounded-full bg-accent" style={{ width: `${(usados / DIAS_GRATIS) * 100}%` }} />
+        </span>
+      </button>
+    </div>
   )
 }
 
